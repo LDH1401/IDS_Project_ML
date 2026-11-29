@@ -1,0 +1,30 @@
+# Nhóm đặc trưng dùng chung (chốt ở C1). Tên cột theo NetFlow v2.
+
+# Bỏ trước khi đưa vào mô hình: định danh gây rò rỉ, cổng nguồn gần như ngẫu nhiên (A2)
+drop: [IPV4_SRC_ADDR, IPV4_DST_ADDR, L4_SRC_PORT]
+
+# Cột nhãn trong dữ liệu gốc
+labels: [Label, Attack]
+
+# Cột phân loại: PROTOCOL one-hot; L7_PROTO lấy phần nguyên, gom giá trị hiếm (A5)
+categorical: [PROTOCOL, L7_PROTO]
+
+# Nhóm nghi là "lối tắt" do môi trường giả lập; bỏ từng nhóm trong thí nghiệm A10
+shortcut_candidates:
+  ttl: [MIN_TTL, MAX_TTL]
+  port: [L4_DST_PORT]
+  l7: [L7_PROTO]
+
+# Kẻ tấn công chỉ được TĂNG các cột này (A12). increase_int: kết quả phải là số nguyên.
+attacker_controllable:
+  FLOW_DURATION_MILLISECONDS: increase    # chèn độ trễ giữa các gói
+  DURATION_IN: increase
+  IN_BYTES: increase                      # đệm thêm dữ liệu (padding)
+  IN_PKTS: increase_int                   # chia nhỏ payload thành nhiều gói
+
+# Cột dẫn xuất: phải tính lại sau khi nhiễu để nhất quán.
+# Kiểm tra định nghĩa chính xác của từng cột trong file mô tả đặc trưng NetFlow v2 trước khi cài đặt.
+derived: [SRC_TO_DST_AVG_THROUGHPUT, SRC_TO_DST_SECOND_BYTES]
+
+# Không được thay đổi: sửa các cột này sẽ làm hỏng chức năng của cuộc tấn công
+protected: [PROTOCOL, L7_PROTO, L4_DST_PORT, TCP_FLAGS, CLIENT_TCP_FLAGS, SERVER_TCP_FLAGS]

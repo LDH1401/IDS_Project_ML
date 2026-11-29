@@ -1,0 +1,47 @@
+# Ánh xạ tên tấn công gốc (cột Attack) → họ tấn công chung (cột label_family).
+# BẢN NHÁP (A4), chốt cùng B ở nhiệm vụ C1.
+#
+# Sau khi tải dữ liệu, chạy df["Attack"].value_counts() và đối chiếu với file này:
+# MỌI giá trị trong cột Attack phải có mặt bên dưới; data.map_labels() phải báo lỗi nếu gặp nhãn lạ.
+# Tên nhãn dưới đây lấy theo bộ dữ liệu gốc, cần kiểm tra lại với bản NetFlow v2 đã tải.
+
+families:                     # slug dùng trong cột label_family và tên kịch bản S3-<họ>
+  benign: Traffic bình thường
+  dos: DoS / DDoS
+  exploit-web: Khai thác, tấn công web
+  bot-backdoor: Botnet, backdoor
+  bruteforce: Dò mật khẩu
+  recon: Trinh sát
+  other: Khác
+
+# Các họ có ở cả hai bộ, dùng khi so sánh theo họ ở kịch bản S4
+common_families: [benign, dos, exploit-web, bot-backdoor]
+
+unsw:
+  "Benign": benign
+  "DoS": dos
+  "Exploits": exploit-web
+  "Shellcode": exploit-web
+  "Fuzzers": exploit-web
+  "Backdoor": bot-backdoor
+  "Worms": bot-backdoor
+  "Reconnaissance": recon
+  "Analysis": recon
+  "Generic": other
+
+cic2018:
+  "Benign": benign
+  "DoS attacks-Hulk": dos
+  "DoS attacks-GoldenEye": dos
+  "DoS attacks-Slowloris": dos
+  "DoS attacks-SlowHTTPTest": dos
+  "DDoS attacks-LOIC-HTTP": dos
+  "DDOS attack-LOIC-UDP": dos
+  "DDOS attack-HOIC": dos
+  "Brute Force -Web": exploit-web
+  "Brute Force -XSS": exploit-web
+  "SQL Injection": exploit-web
+  "Bot": bot-backdoor
+  "FTP-BruteForce": bruteforce
+  "SSH-Bruteforce": bruteforce
+  "Infilteration": other        # viết đúng như trong dữ liệu gốc

@@ -1,0 +1,31 @@
+# Dữ liệu: không đưa lên Git (chia sẻ qua Kaggle Dataset), chỉ giữ README
+data/*
+!data/README.md
+
+# Kết quả nặng: dự đoán và mô hình đã train
+results/preds/
+results/models/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Bí mật (token, mật khẩu)
+.env
+
+# File tạm khi đang mở .docx bằng Word hoặc LibreOffice
+~$*
+.~lock.*
+
+# Hệ điều hành, editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

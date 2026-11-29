@@ -1,0 +1,298 @@
+# Phân công nhiệm vụ · Checklist · Đề tài 3 (IDS)
+
+Chuyển từ [Phan_cong_De_tai_3_IDS.docx](Phan_cong_De_tai_3_IDS.docx) (lập ngày 21/11/2026) sang dạng checklist. Đường dẫn file và tên hàm đã cập nhật theo README và code hiện tại: `src/models.py` nay là `src/preprocessing.py` và thư mục `src/models/`; `results/experiments.csv` nay là `results/logs/experiments_A.csv` và `experiments_B.csv`; notebook có tiền tố tên người (`A01_…`, `B01_…`).
+
+**Cách dùng:** xong việc nào thì sửa `- [ ]` thành `- [x]`, cập nhật ở buổi họp cuối mỗi tuần. Các ô đã đánh dấu sẵn là phần đã có trong repo (kiểm tra ngày 27/11/2026).
+
+| | |
+|---|---|
+| **Thành viên A** | ……………… · Có giám sát và Độ bền · bộ NF-UNSW-NB15-v2, tiền xử lý, bộ phân loại, SHAP, tấn công đối kháng |
+| **Thành viên B** | ……………… · Không giám sát và Tổng quát hoá · bộ NF-CSE-CIC-IDS2018-v2, hàm đánh giá, 4 kịch bản, bộ phát hiện bất thường, hệ lai, dịch chuyển, conformal |
+| **Thời lượng** | 6 tuần · bắt đầu …/…/2026 · hạn nộp …/…/2026 |
+
+**Ký hiệu**
+
+- Mức ưu tiên: 🔴 Bắt buộc · 🟡 Nên có · 🟢 Có thì tốt. Chỉ bắt đầu mức sau khi các nhiệm vụ của mức trước đã xong.
+- Yêu cầu của giảng viên: **R1** dữ liệu tự tìm, tối thiểu 2 bộ · **R2** tổng hợp kiến thức đã học · **R3** phân tích kết quả, lỗi của mô hình · **R4** điểm cộng, kiến thức ngoài phần được dạy.
+- Tên gọi: **bộ phân loại** (tầng 2, có giám sát, chạy trước) và **bộ phát hiện bất thường** (tầng 1, không giám sát, chạy sau).
+
+---
+
+## 1. Thành viên A
+
+**File phụ trách:** `src/config.py`, `src/data.py`, `src/preprocessing.py`, `src/models/classifiers.py`, `src/explain.py`, `src/attacks.py`, `tests/test_preprocessing.py`, `tests/test_attacks.py`, `scripts/01`, `03`, `05`, notebook `A01`–`A04`.
+
+- [ ] **A1 · Tạo repo, môi trường, cấu trúc thư mục, `src/config.py`** · tuần 1 · 🔴
+  - [x] Cấu trúc thư mục theo README
+  - [x] `src/config.py`: đường dẫn, tên cột, `RANDOM_STATE = 42`
+  - [x] `requirements.txt`
+  - [ ] Khởi tạo Git và đẩy lên GitHub (thư mục `Project_ML` trên máy hiện chưa phải repo Git)
+  - [ ] Cài môi trường, chốt phiên bản bằng `pip freeze > requirements-lock.txt` rồi commit
+  - [ ] `make test` chạy được (test của hàm chưa cài đặt được bỏ qua)
+- [ ] **A2 · Tải và làm sạch NF-UNSW-NB15-v2** · tuần 1 · 🔴 · R1
+  - [ ] Tải `NF-UNSW-NB15-v2.csv` vào `data/raw/` (đúng bản NetFlow v2: 45 cột, có `Label` và `Attack`)
+  - [ ] `data.scan_raw`: đọc lười bằng Polars
+  - [ ] `data.clean`: bỏ IP và cổng nguồn, xử lý ±inf/NaN, ghi rõ cách xử lý
+  - [ ] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp
+  - [ ] `make data` tạo `data/processed/unsw.parquet` đúng schema chung
+- [ ] **A3 · EDA bộ UNSW** · tuần 1 · 🔴 · R1
+  - [ ] Notebook `A01_eda_unsw`: phân phối lớp
+  - [ ] Phân phối đặc trưng theo lớp (thang log)
+  - [ ] Tương quan giữa các đặc trưng
+  - [ ] PCA 2 chiều
+  - [ ] Hình lưu ở `results/figures/a3_*.png`
+- [ ] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
+  - [x] Bản nháp `configs/label_mapping.yaml`
+  - [ ] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu
+  - [ ] `data.map_labels`: thêm `label_bin`, `label_family`; báo lỗi khi gặp nhãn lạ
+  - [ ] Chốt cùng B ở buổi họp cuối tuần 1 (C1)
+- [ ] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
+  - [ ] `preprocessing.feature_columns`: bỏ cột nhãn, IP, cổng nguồn; bỏ được từng nhóm shortcut
+  - [ ] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO`
+  - [ ] Tuỳ chọn chọn đặc trưng (MI, RF) và PCA
+  - [ ] Mọi bước nằm trong Pipeline, chỉ fit trên train
+  - [ ] Test trong `tests/test_preprocessing.py` chạy qua (không còn bị bỏ qua)
+  - [ ] Giao cho B ở mốc tuần 1 để làm B5
+- [ ] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
+  - [ ] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM
+  - [ ] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95%
+  - [ ] SVM, KNN: đổi lấy mẫu train ngẫu nhiên sang phân tầng (TODO trong `scripts/03_run_classifiers.py`)
+  - [ ] `make classify`: dự đoán lưu vào `results/preds/`, nhật ký vào `results/logs/experiments_A.csv`
+  - [ ] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp)
+  - [ ] Giao code cho B ở mốc tuần 2 để chạy S3, S4 và hệ lai
+- [ ] **A7 · Xử lý mất cân bằng** · tuần 2 · 🔴 · R2
+  - [ ] So sánh `class_weight`, undersample Benign, SMOTE (đặt trong Pipeline của imblearn)
+  - [ ] Bảng kết quả trong `A02_classifiers_s1_s2`
+- [ ] **A8 · Tuning mô hình tốt nhất** · tuần 3 · 🟡 · R2
+  - [ ] `classifiers.tune`: Optuna, Stratified 5-fold, tối ưu macro-F1
+  - [ ] Ghi tham số vào nhật ký bằng `tracking.log_experiment`
+- [ ] **A9 · SHAP** · tuần 3–4 · 🔴 · R3
+  - [ ] `explain.shap_values`
+  - [ ] Beeswarm cho mô hình tốt nhất ở S1 (tuần 3)
+  - [ ] Beeswarm ở S4, dùng dự đoán S4 từ B8 (tuần 4)
+  - [ ] Nhận xét các đặc trưng chi phối trong `A03_shap_shortcut`
+- [ ] **A10 · Thí nghiệm loại bỏ shortcut** · tuần 4 · 🟡 · R3
+  - [ ] `explain.shortcut_ablation`: train lại khi bỏ TTL, cổng đích, `L7_PROTO`
+  - [ ] So sánh kết quả ở S1 và S4
+- [ ] **A11 · Case study các ca bỏ sót** · tuần 4 · 🟡 · R3
+  - [ ] `explain.worst_misses`: 10–20 flow tấn công bị bỏ sót với độ tự tin cao
+  - [ ] SHAP waterfall và nhận xét cho từng ca
+- [ ] **A12 · Threat model và tấn công đối kháng (mức 1)** · tuần 4 · 🟡 · R4
+  - [x] Khai báo ràng buộc đặc trưng trong `configs/features.yaml`
+  - [ ] Kiểm tra định nghĩa chính xác của các cột dẫn xuất trong tài liệu NetFlow v2
+  - [ ] `attacks.project`: chỉ tăng, không vượt ε, giữ cột protected, tính lại cột derived; test trong `tests/test_attacks.py` chạy qua
+  - [ ] `attacks.random_attack` và `attacks.greedy_attack`
+  - [ ] Đường cong Recall theo ε cho SVM, RF, XGBoost (`plots.plot_recall_vs_eps`) → `results/metrics/a12_recall-vs-eps.csv`
+  - [ ] `scripts/05_run_adversarial.py` và notebook `A04_adversarial`
+  - [ ] Lưu các flow đã né được, giao cho B ở mốc tuần 4 để làm B12
+- [ ] **A13 · Phòng vệ đối kháng** · tuần 5 · 🟢 · R4
+  - [ ] `attacks.adversarial_training` lặp 2–3 vòng
+  - [ ] So sánh với tăng cường bằng nhiễu ngẫu nhiên cùng số mẫu
+  - [ ] Feature squeezing
+  - [ ] Bảng đánh đổi giữa độ bền và FPR
+- [ ] **A14 · (Tuỳ chọn) TabPFN** · tuần 5 · 🟢 · R4
+  - [ ] Bỏ dấu `#` trước `tabpfn` trong `requirements.txt`
+  - [ ] So sánh với XGBoost trên tập con ≤ 10 nghìn flow
+- [ ] **A15 · Viết báo cáo phần của A** · tuần 5 · 🔴
+  - [ ] Phương pháp: tiền xử lý, bộ phân loại
+  - [ ] Phân tích lỗi: SHAP, shortcut, case study
+  - [ ] Tấn công đối kháng
+  - [ ] 5 slide (mục 6)
+
+---
+
+## 2. Thành viên B
+
+**File phụ trách:** `src/splits.py`, `src/models/anomaly.py`, `src/models/hybrid.py`, `src/evaluate.py`, `src/conformal.py`, `src/shift.py`, `src/tracking.py`, `src/plots.py`, `tests/test_splits.py`, `tests/test_tracking.py`, `scripts/02`, `04`, `06`, notebook `B01`–`B05` và `C01`.
+
+- [ ] **B1 · Tải, subsample và làm sạch NF-CSE-CIC-IDS2018-v2** · tuần 1 · 🔴 · R1
+  - [ ] Bắt đầu tải ngay ngày đầu (file vài GB) vào `data/raw/`
+  - [ ] Đọc bằng `data.scan_raw` (dùng chung với A2), không dùng `pd.read_csv` cho cả file
+  - [ ] `data.subsample_stratified`: khoảng 1 triệu flow, giữ toàn bộ lớp hiếm
+  - [ ] Ghi tỉ lệ trùng lặp
+  - [ ] `data/processed/cic2018.parquet` đúng schema chung; giao cho A ở mốc tuần 2
+- [ ] **B2 · EDA bộ CIC-2018** · tuần 1 · 🔴 · R1
+  - [ ] Notebook `B01_eda_cic2018`, cùng các mục như A3
+  - [ ] So sánh nhanh với UNSW
+  - [ ] Hình lưu ở `results/figures/b2_*.png`
+- [ ] **B3 · Hàm đánh giá chung** · tuần 1 · 🔴 · R3
+  - [ ] `src/evaluate.py`: macro-F1, precision/recall theo lớp, Detection Rate, FPR, PR-AUC, FPR tại Detection Rate 95%
+  - [ ] Nhãn `unknown` của hệ lai được tính là cảnh báo
+  - [ ] Giao cho A ở mốc tuần 1
+- [ ] **B4 · Tạo cách chia S1–S4** · tuần 1–2 · 🔴 · R3
+  - [ ] `splits.make_s1`, `make_s2`, `make_s3`, `make_s4`, `add_calibration`
+  - [ ] Chốt các họ đủ lớn cho S3 sau EDA (`S3_FAMILIES` trong `scripts/02_make_splits.py`)
+  - [ ] `make splits` tạo `data/splits/{bộ}_{kịch bản}.parquet`; S4 cả hai hướng
+  - [ ] Test trong `tests/test_splits.py` chạy qua (không còn bị bỏ qua)
+  - [ ] Giao file chia S1, S2 cho A ở mốc tuần 1
+- [ ] **B5 · Bộ phát hiện bất thường** · tuần 2 · 🔴 · R2
+  - [ ] `anomaly.make_detector`: Isolation Forest, One-Class SVM, LOF, K-Means (`KMeansDetector`)
+  - [ ] `anomaly.anomaly_score`: điểm càng cao càng bất thường
+  - [ ] Chỉ train trên 80% flow Benign; tính điểm bất thường cho tập test
+  - [ ] Notebook `B02_anomaly_hybrid`
+- [ ] **B6 · Ảnh hưởng của trùng lặp (S1 so với S2)** · tuần 2 · 🔴 · R3
+  - [ ] Bảng chênh lệch kết quả và giải thích (`B03_scenarios_s3_s4`, mục 1)
+- [ ] **B7 · Ghép hệ lai** · tuần 2–3 · 🟡 · R2
+  - [ ] `hybrid.combine`: phân loại trước, bất thường sau; cảnh báo có tên / “chưa xác định” / bình thường
+  - [ ] Chốt `BEST_CLASSIFIER` trong `scripts/04_run_anomaly_hybrid.py` sau mốc M2
+  - [ ] So sánh hệ lai với bộ phân loại đứng một mình (`B02_anomaly_hybrid`)
+- [ ] **B8 · Chạy S3 và S4** · tuần 3 · 🔴 · R3
+  - [ ] Bộ phân loại (code của A) và hệ lai trên S3, từng họ bị giấu
+  - [ ] S4 cả hai hướng
+  - [ ] Notebook `B03_scenarios_s3_s4`, mục 2–3
+  - [ ] Giao dự đoán và mô hình tốt nhất ở S4 cho A ở mốc tuần 3
+- [ ] **B9 · Confusion matrix theo kịch bản** · tuần 3–4 · 🔴 · R3
+  - [ ] Các cặp lớp hay nhầm và nhận xét (`B03_scenarios_s3_s4`, mục 4)
+- [ ] **B10 · Phân tích dịch chuyển giữa hai mạng** · tuần 4 · 🟡 · R3
+  - [ ] `shift.adversarial_validation`: phân biệt Benign của UNSW và CIC
+  - [ ] `shift.ks_table`: KS test theo từng đặc trưng
+  - [ ] Liên hệ với kết quả S4 và SHAP (`B04_shift_analysis`)
+- [ ] **B11 · Conformal anomaly detection** · tuần 4 · 🟢 · R4
+  - [ ] Tập hiệu chuẩn 20% Benign (`splits.add_calibration`)
+  - [ ] `conformal.conformal_pvalues` và `conformal.alert`
+  - [ ] Kiểm chứng FPR ≤ α ở S1/S2
+  - [ ] Chỉ ra bảo đảm bị phá ở S4 (`B05_conformal`)
+  - [ ] Giao bộ bất thường đã train và ngưỡng conformal cho A ở mốc tuần 4
+- [ ] **B12 · Đánh giá đối kháng mức 2** · tuần 5 · 🟡 · R4
+  - [ ] Nhận các flow đã né bộ phân loại từ A12
+  - [ ] Cho đi qua bộ bất thường, tính tỉ lệ bị bắt lại (`B05_conformal`, mục 3; TODO trong `scripts/05_run_adversarial.py`)
+- [ ] **B13 · (Tuỳ chọn) So sánh hai cách xếp** · tuần 5 · 🟢 · R3
+  - [ ] `hybrid.combine_filter_first`: “lọc bất thường trước”
+  - [ ] So với “phân loại trước”: Detection Rate, FPR, họ tấn công bị đánh rơi
+- [ ] **B14 · (Tuỳ chọn) Autoencoder hoặc bộ thứ ba NF-ToN-IoT-v2** · tuần 5 · 🟢 · R4 (chọn một)
+  - [ ] Autoencoder so với Isolation Forest (bỏ dấu `#` trước `torch` trong `requirements.txt`)
+  - [ ] Hoặc: train trên hai bộ, test trên bộ thứ ba
+- [ ] **B15 · Tổng hợp kết quả chính** · tuần 5 · 🔴 · R3
+  - [ ] `plots.plot_scenario_drop`
+  - [ ] `make report`: bảng mô hình × kịch bản (`b15_main-table.csv`), biểu đồ sụt giảm S1 → S4 (`b15_s1-s4-drop.png`)
+  - [ ] Notebook `C01_results_summary`
+- [ ] **B16 · Viết báo cáo phần của B** · tuần 5 · 🔴
+  - [ ] Dữ liệu
+  - [ ] Phương pháp: bộ phát hiện bất thường, hệ lai
+  - [ ] Kết quả S1–S4
+  - [ ] Conformal
+  - [ ] 6 slide (mục 6)
+
+---
+
+## 3. Làm chung
+
+**File chung:** `README.md`, `configs/`, `Makefile`, `requirements.txt`, `pytest.ini`, `.gitignore`.
+
+- [ ] **C1 · Chốt giao diện chung và bảng ánh xạ nhãn** · tuần 1 · 🔴 · R1
+  - [x] Quy ước tên file và schema dữ liệu đã ghi trong `README.md` và `data/README.md`
+  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` (hiện còn là bản nháp)
+- [ ] **C2 · Viết lý do chọn hai bộ dữ liệu** · tuần 2 · 🔴 · R1
+  - [ ] Khoảng 0,5 trang trong chương Dữ liệu
+- [ ] **C3 · (Tuỳ chọn) Tấn công thích ứng nhắm cả hệ lai (mức 3)** · tuần 5 · 🟢 · R4
+  - [ ] Greedy với hàm mục tiêu hạ cả bộ phân loại lẫn bộ bất thường
+- [ ] **C4 · Giới thiệu, Kết luận và hạn chế** · tuần 5–6 · 🔴
+  - [ ] Trả lời RQ1–RQ4 (`C01_results_summary`, mục 4)
+  - [ ] Nêu hạn chế: dữ liệu mô phỏng, tấn công trong không gian đặc trưng…
+- [ ] **C5 · Review chéo** · tuần 1–6 · 🔴
+  - [ ] Code: review mỗi tuần trước khi merge vào `main`
+  - [ ] Báo cáo: review chéo ở tuần 6
+- [ ] **C6 · Chạy lại toàn bộ từ dữ liệu thô** · tuần 6 · 🔴
+  - [ ] Môi trường sạch, làm đúng theo README, chạy `make all`
+  - [ ] Kết quả khớp với kết quả trong báo cáo
+- [ ] **C7 · Slide và tập bảo vệ** · tuần 6 · 🔴
+  - [ ] 4 slide chung (mục 6)
+  - [ ] Mỗi người tập trình bày phần của người kia
+
+---
+
+## 4. Mốc bàn giao giữa hai người
+
+- [ ] **Tuần 1 · B → A:** `src/evaluate.py` (B3), file chia S1, S2 (B4) → để A chạy bộ phân loại ở tuần 2 (A6)
+- [ ] **Tuần 1 · A → B:** pipeline tiền xử lý `src/preprocessing.py` (A5), nháp ánh xạ nhãn (A4) → để B làm tiền xử lý cho bộ bất thường (B5)
+- [ ] **Tuần 2 · B → A:** `data/processed/cic2018.parquet` (B1) → để A chạy bộ phân loại trên bộ CIC (A6)
+- [ ] **Tuần 2 · A → B:** code bộ phân loại `src/models/classifiers.py` (A6) → để B chạy S3, S4 và hệ lai (B7, B8)
+- [ ] **Tuần 3 · B → A:** dự đoán và mô hình tốt nhất ở S4 (B8) → để A làm SHAP so sánh S1 với S4 (A9), ablation shortcut (A10)
+- [ ] **Tuần 4 · A → B:** các flow đã né được bộ phân loại (A12) → để B đánh giá đối kháng mức 2 (B12)
+- [ ] **Tuần 4 · B → A:** bộ bất thường đã train và ngưỡng conformal (B5, B11) → cho tấn công thích ứng mức 3 (C3, tuỳ chọn)
+- [ ] **Tuần 5 · A ↔ B:** bản nháp các phần báo cáo (A15, B16) → để review chéo (C5)
+
+---
+
+## 5. Lịch theo tuần và mốc kiểm tra
+
+| Tuần | Thành viên A | Thành viên B |
+|---|---|---|
+| 1 · …/… – …/… | A1–A4; bắt đầu A5 | B1–B3; bắt đầu B4 |
+| 2 · …/… – …/… | A5–A7 | B4–B6; bắt đầu B7 |
+| 3 · …/… – …/… | A8; A9 trên S1/S2 | B7, B8; bắt đầu B9 |
+| 4 · …/… – …/… | A9 trên S4; A10–A12 | B9–B11 |
+| 5 · …/… – …/… | A13, A14 (nếu kịp); A15 | B12–B15 (B13, B14 nếu kịp); B16 |
+| 6 · …/… – …/… | C4–C7 (làm chung) | C4–C7 (làm chung) |
+
+- [ ] **M1 (tuần 1):** 2 file Parquet cùng schema; hàm đánh giá; file chia S1/S2; giao diện đã chốt (C1)
+- [ ] **M2 (tuần 2):** bảng S1, S2 cho bộ phân loại và bộ bất thường
+- [ ] **M3 (tuần 3):** bảng đầy đủ mô hình × S1–S4 (kết quả cốt lõi)
+- [ ] **M4 (tuần 4):** trả lời RQ2, RQ3; tấn công đối kháng chạy được
+- [ ] **M5 (tuần 5):** bản nháp báo cáo đầy đủ
+- [ ] **M6 (tuần 6):** nộp báo cáo, code, slide
+
+---
+
+## 6. Báo cáo và slide
+
+### Báo cáo
+
+- [ ] **Chương 1. Giới thiệu:** vấn đề, mục tiêu, câu hỏi nghiên cứu RQ1–RQ4 · viết: chung
+- [ ] **Chương 2. Dữ liệu:** hai bộ dữ liệu, lý do chọn, làm sạch, EDA, ánh xạ nhãn · viết: B (A viết phần UNSW) · review: A
+- [ ] **Chương 3. Phương pháp:** tiền xử lý, bộ phân loại, bộ phát hiện bất thường, hệ lai · viết: A (tiền xử lý, bộ phân loại), B (bộ bất thường, hệ lai) · review chéo
+- [ ] **Chương 4. Kết quả S1–S4:** bảng chính, biểu đồ sụt giảm · viết: B · review: A
+- [ ] **Chương 5. Phân tích lỗi:** confusion matrix, SHAP, shortcut, case study, dịch chuyển · viết: A (SHAP, shortcut, case study), B (confusion matrix, dịch chuyển) · review chéo
+- [ ] **Chương 6. Mở rộng:** tấn công đối kháng, phòng vệ, conformal · viết: A (đối kháng), B (conformal, mức 2) · review chéo
+- [ ] **Chương 7. Kết luận, hạn chế:** trả lời RQ1–RQ4, hạn chế, hướng phát triển · viết: chung
+
+### Slide (khoảng 15 slide: A 5, B 6, chung 4)
+
+- [ ] **Slide 1** · Tiêu đề, thành viên · chung
+- [ ] **Slide 2** · Vấn đề: “Accuracy 99% có thật không?” · chung
+- [ ] **Slide 3** · Dữ liệu và lý do chọn hai bộ NetFlow chuẩn hoá · B
+- [ ] **Slide 4** · Kiến trúc hệ thống: bộ phân loại và bộ phát hiện bất thường · A
+- [ ] **Slide 5** · Thước đo và lý do không dùng Accuracy · A
+- [ ] **Slide 6** · Bảng 4 kịch bản (slide quan trọng nhất) · B
+- [ ] **Slide 7** · Biểu đồ sụt giảm S1 → S4 · B
+- [ ] **Slide 8** · Zero-day: bộ phát hiện bất thường cứu được bao nhiêu? · B
+- [ ] **Slide 9** · SHAP và bằng chứng shortcut · A
+- [ ] **Slide 10** · Dịch chuyển phân phối giữa hai mạng · B
+- [ ] **Slide 11** · Tấn công đối kháng: Recall theo ε · A
+- [ ] **Slide 12** · Phòng vệ và đánh đổi · A
+- [ ] **Slide 13** · Conformal: đảm bảo FPR và khi nào bị phá vỡ · B
+- [ ] **Slide 14** · Kết luận và hạn chế · chung
+- [ ] **Slide 15** · Hỏi đáp · chung
+
+---
+
+## 7. Kiểm tra trước khi nộp
+
+- [ ] Mọi bước fit (chuẩn hoá, SMOTE, chọn đặc trưng) nằm trong Pipeline, chỉ fit trên train · A
+- [ ] Không có bản ghi trùng giữa train và test ở S2–S4 · B
+- [ ] Không còn cột IP trong dữ liệu đưa vào mô hình · A (UNSW), B (CIC)
+- [ ] Họ tấn công bị giấu ở S3 không xuất hiện khi train, tuning hay chọn ngưỡng · B
+- [ ] Threat model của phần tấn công đối kháng được mô tả rõ · A
+- [ ] Không dùng Accuracy làm thước đo chính; mọi bảng ghi rõ bộ dữ liệu, kịch bản, kích thước tập · chung
+- [ ] `random_state` cố định; chạy lại từ dữ liệu thô cho cùng kết quả (C6) · chung
+- [ ] Mỗi người trả lời được câu hỏi về phần của người kia · chung
+- [ ] Trích dẫn đầy đủ nguồn dữ liệu và tài liệu tham khảo · chung
+
+---
+
+## 8. Cân đối khối lượng và quy định làm việc
+
+| Mức ưu tiên | A | B | Chung |
+|---|---|---|---|
+| 🔴 Bắt buộc | 9 | 10 | 6 |
+| 🟡 Nên có | 4 | 3 | 0 |
+| 🟢 Có thì tốt | 2 | 3 | 1 |
+| **Tổng** | **15** | **16** | **7** |
+
+Số nhiệm vụ không phản ánh đúng khối lượng: A có vài nhiệm vụ lớn (A6, A12), B phải xử lý bộ dữ liệu nặng nhất (B1) và chạy nhiều kịch bản nhất (B8). Nếu sau tuần 2 một bên quá tải, chuyển bớt B10 hoặc A11 cho người còn lại.
+
+- Họp 2 lần mỗi tuần, mỗi lần khoảng 30 phút: đầu tuần chia việc, cuối tuần demo kết quả và cập nhật checklist này.
+- Mỗi nhiệm vụ một nhánh Git đặt theo mã (ví dụ `a6-classifiers`, `b8-s3-s4`); chạy `make test`, người còn lại review rồi mới merge vào `main`.
+- Code dùng lại đặt trong `src/`; notebook chỉ để khám phá và vẽ hình, mỗi người chỉ sửa notebook có tiền tố của mình.
+- Mọi thí nghiệm ghi bằng `tracking.log_experiment`, kể cả thí nghiệm thất bại.
+- Nhiệm vụ 🔴 có nguy cơ trễ quá 2 ngày: báo ngay cho người kia, người kia hỗ trợ, tạm dừng các nhiệm vụ 🟢.

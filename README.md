@@ -1,0 +1,111 @@
+# Đề tài 3: Phân tích hành vi mạng và phát hiện xâm nhập (IDS)
+
+Bài tập lớn Machine Learning. Câu hỏi trung tâm: **Accuracy 99% có thật không?** Nhóm đánh giá khả năng tổng quát của IDS trên hai bộ dữ liệu NetFlow, trước tấn công chưa biết (zero-day) và trước tấn công đối kháng.
+
+| Thành viên | Vai trò | Phụ trách chính |
+|---|---|---|
+| A: ……………… | Có giám sát và Độ bền | NF-UNSW-NB15-v2, tiền xử lý, bộ phân loại, SHAP, tấn công đối kháng |
+| B: ……………… | Không giám sát và Tổng quát hoá | NF-CSE-CIC-IDS2018-v2, kịch bản S1–S4, bộ phát hiện bất thường, hệ lai, conformal |
+
+Kế hoạch chi tiết, bảng phân công (mã nhiệm vụ A1–A15, B1–B16, C1–C7) và sơ đồ nằm trong [`docs/`](docs/).
+
+> **Lưu ý:** quy ước đường dẫn và tên file trong README này là bản mới nhất. Chỗ nào khác với các file trong `docs/` (ví dụ `src/models.py` nay là thư mục `src/models/`; `results/experiments.csv` nay tách thành hai file theo người; notebook nay có tiền tố tên người), làm theo README.
+
+## Cấu trúc thư mục
+
+```
+├── README.md, requirements.txt, Makefile, pytest.ini, .gitignore
+├── configs/            label_mapping.yaml, features.yaml (cấu hình dùng chung, chốt ở C1)
+├── data/               KHÔNG lên Git: raw/, processed/, splits/   (xem data/README.md)
+├── src/                code dùng lại
+│   ├── config.py       đường dẫn, seed, tên cột
+│   ├── data.py         đọc, làm sạch, ánh xạ nhãn
+│   ├── preprocessing.py
+│   ├── splits.py       4 kịch bản S1–S4
+│   ├── models/         classifiers.py (A), anomaly.py (B), hybrid.py (B)
+│   ├── evaluate.py, conformal.py, explain.py, shift.py, attacks.py
+│   ├── tracking.py     lưu dự đoán, ghi nhật ký thí nghiệm
+│   └── plots.py        style và lưu hình
+├── scripts/            01 → 06: chạy toàn bộ quy trình không cần notebook
+├── notebooks/          A01–A04 (A), B01–B05 (B), C01 tổng hợp (B)
+├── tests/              kiểm tra tự động: rò rỉ dữ liệu, ràng buộc tấn công, quy ước tên
+├── results/            preds/, models/ (KHÔNG lên Git); metrics/, figures/, logs/ (có lên Git)
+├── docs/               kế hoạch, phân công, sơ đồ
+├── report/
+└── slides/
+```
+
+**Đã viết sẵn** (phần hạ tầng, không phải nhiệm vụ ML): đường dẫn và hằng số (`src/config.py`), đọc/ghi file theo quy ước (`src/tracking.py`, các hàm lưu/đọc trong `src/data.py` và `src/splits.py`), đọc ràng buộc tấn công (`attacks.load_constraints`), style hình (`plots.setup_style`, `plots.save_fig`).
+
+**Để trống cho nhóm:** mọi bước xử lý dữ liệu và mô hình. Mỗi hàm còn trống báo `NotImplementedError` kèm mã nhiệm vụ (A2, B4…) và có docstring mô tả đầu vào, đầu ra. Các test của hàm chưa cài đặt được tự động bỏ qua (skipped) và sẽ tự chạy khi hàm được cài đặt.
+
+## Cài đặt
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip freeze > requirements-lock.txt   # chốt phiên bản sau lần cài đầu tiên, rồi commit file này
+```
+
+## Dữ liệu
+
+Xem [`data/README.md`](data/README.md): tên file cần tải, schema của dữ liệu đã xử lý, cách chia sẻ qua Kaggle Dataset.
+
+## Chạy
+
+```bash
+make test       # kiểm tra tự động; test của hàm chưa cài đặt sẽ được bỏ qua
+make data       # bước 1: CSV gốc → data/processed/        (A2, B1)
+make splits     # bước 2: tạo S1–S4 → data/splits/          (B4)
+make classify   # bước 3: bộ phân loại                     (A6–A8)
+make anomaly    # bước 4: bộ phát hiện bất thường, hệ lai   (B5, B7, B8, B11)
+make attack     # bước 5: tấn công đối kháng               (A12, A13, B12)
+make report     # bước 6: bảng và hình chính                (B15)
+make all        # chạy lại toàn bộ, từ bước 1 đến bước 6     (C6)
+```
+
+## Quy ước đặt tên
+
+Trong mỗi phần của tên file chỉ dùng chữ, số và dấu gạch ngang. Dấu gạch dưới chỉ dùng để ngăn cách các phần.
+
+| Thành phần | Quy ước | Ví dụ |
+|---|---|---|
+| Bộ dữ liệu | `unsw`, `cic2018` | |
+| Kịch bản | `S1`, `S2`, `S3-<họ>`, `S4`. Với S4, tên bộ là **bộ dùng để train** | `S3-dos`; `unsw_S4` = train UNSW, test CIC |
+| Mô hình | `lr`, `nb`, `knn`, `dt`, `svm`, `rf`, `xgb`, `iforest`, `ocsvm`, `lof`, `kmeans`, `hybrid` | |
+| File chia | `data/splits/{bộ}_{kịch bản}.parquet` | `unsw_S3-dos.parquet` |
+| File dự đoán | `results/preds/{bộ}_{kịch bản}_{mô hình}.parquet` | `unsw_S3-dos_hybrid.parquet` |
+| Hình | `results/figures/{mã nhiệm vụ}_{nội dung}.png` | `a12_recall-vs-eps.png` |
+| Nhánh Git | `{mã nhiệm vụ}-{nội dung}` | `a6-classifiers`, `b8-s3-s4` |
+| Commit | `[mã nhiệm vụ] mô tả` | `[B4] thêm S3 cho từng họ tấn công` |
+
+## Ai phụ trách file nào
+
+| | File chính |
+|---|---|
+| **A** | `src/config.py`, `src/data.py`, `src/preprocessing.py`, `src/models/classifiers.py`, `src/explain.py`, `src/attacks.py`, `tests/test_preprocessing.py`, `tests/test_attacks.py`, script 01, 03, 05, notebook A01–A04 |
+| **B** | `src/splits.py`, `src/models/anomaly.py`, `src/models/hybrid.py`, `src/evaluate.py`, `src/conformal.py`, `src/shift.py`, `src/tracking.py`, `src/plots.py`, `tests/test_splits.py`, `tests/test_tracking.py`, script 02, 04, 06, notebook B01–B05 và C01 |
+| **Chung** | `README.md`, `configs/`, `Makefile`, `requirements.txt`, `pytest.ini`, `.gitignore` |
+
+Người không phụ trách muốn sửa một file thì tạo nhánh riêng và nhờ người phụ trách review.
+
+## Quy tắc làm việc
+
+- Code dùng lại đặt trong `src/`. Notebook chỉ để khám phá, phân tích và vẽ hình, luôn import từ `src`, không định nghĩa lại hàm.
+- Mỗi người chỉ sửa notebook có tiền tố của mình (`A..`, `B..`), nên không bao giờ xung đột file `.ipynb`. Được giữ output trong notebook để thầy xem kết quả ngay trên GitHub.
+- Mỗi nhiệm vụ một nhánh Git; người còn lại review trước khi merge vào `main`. Chạy `make test` trước khi merge.
+- Mọi thí nghiệm ghi bằng `tracking.log_experiment(...)`, kể cả thí nghiệm thất bại. Nhật ký tách theo người (`results/logs/experiments_A.csv`, `experiments_B.csv`) để không xung đột.
+- Hình lưu bằng `plots.save_fig(fig, "a12_recall-vs-eps")` để tên file đúng quy ước.
+- Không ghi token, mật khẩu vào code hay notebook. Trên Kaggle dùng Kaggle Secrets.
+
+## Bắt đầu với Git
+
+```bash
+git init
+git add .
+git commit -m "[A1] khởi tạo cấu trúc repo"
+git branch -M main
+git remote add origin <url-repo-của-nhóm>
+git push -u origin main
+```
