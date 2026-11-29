@@ -199,41 +199,6 @@ Chuyển từ [Phan_cong_De_tai_3_IDS.docx](Phan_cong_De_tai_3_IDS.docx) (lập 
   - [ ] 4 slide chung (mục 6)
   - [ ] Mỗi người tập trình bày phần của người kia
 
----
-
-## 4. Mốc bàn giao giữa hai người
-
-- [ ] **Tuần 1 · B → A:** `src/evaluate.py` (B3), file chia S1, S2 (B4) → để A chạy bộ phân loại ở tuần 2 (A6)
-- [ ] **Tuần 1 · A → B:** pipeline tiền xử lý `src/preprocessing.py` (A5), nháp ánh xạ nhãn (A4) → để B làm tiền xử lý cho bộ bất thường (B5)
-- [ ] **Tuần 2 · B → A:** `data/processed/cic2018.parquet` (B1) → để A chạy bộ phân loại trên bộ CIC (A6)
-- [ ] **Tuần 2 · A → B:** code bộ phân loại `src/models/classifiers.py` (A6) → để B chạy S3, S4 và hệ lai (B7, B8)
-- [ ] **Tuần 3 · B → A:** dự đoán và mô hình tốt nhất ở S4 (B8) → để A làm SHAP so sánh S1 với S4 (A9), ablation shortcut (A10)
-- [ ] **Tuần 4 · A → B:** các flow đã né được bộ phân loại (A12) → để B đánh giá đối kháng mức 2 (B12)
-- [ ] **Tuần 4 · B → A:** bộ bất thường đã train và ngưỡng conformal (B5, B11) → cho tấn công thích ứng mức 3 (C3, tuỳ chọn)
-- [ ] **Tuần 5 · A ↔ B:** bản nháp các phần báo cáo (A15, B16) → để review chéo (C5)
-
----
-
-## 5. Lịch theo tuần và mốc kiểm tra
-
-| Tuần | Thành viên A | Thành viên B |
-|---|---|---|
-| 1 · …/… – …/… | A1–A4; bắt đầu A5 | B1–B3; bắt đầu B4 |
-| 2 · …/… – …/… | A5–A7 | B4–B6; bắt đầu B7 |
-| 3 · …/… – …/… | A8; A9 trên S1/S2 | B7, B8; bắt đầu B9 |
-| 4 · …/… – …/… | A9 trên S4; A10–A12 | B9–B11 |
-| 5 · …/… – …/… | A13, A14 (nếu kịp); A15 | B12–B15 (B13, B14 nếu kịp); B16 |
-| 6 · …/… – …/… | C4–C7 (làm chung) | C4–C7 (làm chung) |
-
-- [ ] **M1 (tuần 1):** 2 file Parquet cùng schema; hàm đánh giá; file chia S1/S2; giao diện đã chốt (C1)
-- [ ] **M2 (tuần 2):** bảng S1, S2 cho bộ phân loại và bộ bất thường
-- [ ] **M3 (tuần 3):** bảng đầy đủ mô hình × S1–S4 (kết quả cốt lõi)
-- [ ] **M4 (tuần 4):** trả lời RQ2, RQ3; tấn công đối kháng chạy được
-- [ ] **M5 (tuần 5):** bản nháp báo cáo đầy đủ
-- [ ] **M6 (tuần 6):** nộp báo cáo, code, slide
-
----
-
 ## 6. Báo cáo và slide
 
 ### Báo cáo
