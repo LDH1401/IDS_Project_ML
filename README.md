@@ -1,4 +1,4 @@
-# Đề tài 3: Phân tích hành vi mạng và phát hiện xâm nhập (IDS)
+# Đề tài: Phân tích hành vi mạng và phát hiện xâm nhập (IDS)
 
 Bài tập lớn Machine Learning. Câu hỏi trung tâm: **Accuracy 99% có thật không?** Nhóm đánh giá khả năng tổng quát của IDS trên hai bộ dữ liệu NetFlow, trước tấn công chưa biết (zero-day) và trước tấn công đối kháng.
 
@@ -7,9 +7,7 @@ Bài tập lớn Machine Learning. Câu hỏi trung tâm: **Accuracy 99% có th�
 | A: ……………… | Có giám sát và Độ bền | NF-UNSW-NB15-v2, tiền xử lý, bộ phân loại, SHAP, tấn công đối kháng |
 | B: ……………… | Không giám sát và Tổng quát hoá | NF-CSE-CIC-IDS2018-v2, kịch bản S1–S4, bộ phát hiện bất thường, hệ lai, conformal |
 
-Kế hoạch chi tiết, bảng phân công (mã nhiệm vụ A1–A15, B1–B16, C1–C7) và sơ đồ nằm trong [`docs/`](docs/).
 
-> **Lưu ý:** quy ước đường dẫn và tên file trong README này là bản mới nhất. Chỗ nào khác với các file trong `docs/` (ví dụ `src/models.py` nay là thư mục `src/models/`; `results/experiments.csv` nay tách thành hai file theo người; notebook nay có tiền tố tên người), làm theo README.
 
 ## Cấu trúc thư mục
 
@@ -35,9 +33,6 @@ Kế hoạch chi tiết, bảng phân công (mã nhiệm vụ A1–A15, B1–B16
 └── slides/
 ```
 
-**Đã viết sẵn** (phần hạ tầng, không phải nhiệm vụ ML): đường dẫn và hằng số (`src/config.py`), đọc/ghi file theo quy ước (`src/tracking.py`, các hàm lưu/đọc trong `src/data.py` và `src/splits.py`), đọc ràng buộc tấn công (`attacks.load_constraints`), style hình (`plots.setup_style`, `plots.save_fig`).
-
-**Để trống cho nhóm:** mọi bước xử lý dữ liệu và mô hình. Mỗi hàm còn trống báo `NotImplementedError` kèm mã nhiệm vụ (A2, B4…) và có docstring mô tả đầu vào, đầu ra. Các test của hàm chưa cài đặt được tự động bỏ qua (skipped) và sẽ tự chạy khi hàm được cài đặt.
 
 ## Cài đặt
 
