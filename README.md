@@ -37,11 +37,13 @@ Bài tập lớn Machine Learning. Câu hỏi trung tâm: **Accuracy 99% có th�
 ## Cài đặt
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pip freeze > requirements-lock.txt   # chốt phiên bản sau lần cài đầu tiên, rồi commit file này
+python -m venv .venv                    # cần Python >= 3.12
+source .venv/bin/activate               # Windows: .venv\Scripts\activate
+pip install -r requirements-lock.txt    # đúng các phiên bản cả nhóm đã chốt
+make test                               # test của hàm chưa cài đặt sẽ được bỏ qua (skipped)
 ```
+
+Nếu chỉ có Python cũ hơn 3.12 (ví dụ một số môi trường Kaggle), cài bằng `requirements.txt`. Thêm thư viện mới: ghi vào `requirements.txt`, cài, rồi tạo lại `requirements-lock.txt` bằng `pip freeze` (giữ phần chú thích đầu file và điều kiện Linux ở dòng `nvidia-nccl-cu13`), commit cả hai file.
 
 ## Dữ liệu
 
