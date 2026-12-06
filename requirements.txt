@@ -1,6 +1,6 @@
-# Cài đặt: pip install -r requirements.txt
-# Sau lần cài đầu tiên, chốt phiên bản để hai người dùng giống nhau:
-#   pip freeze > requirements-lock.txt   (rồi commit file đó)
+# Danh sách thư viện, chỉ ghi phiên bản tối thiểu.
+# Phiên bản đã chốt cho cả nhóm nằm trong requirements-lock.txt: pip install -r requirements-lock.txt
+# Thêm thư viện mới: ghi vào đây, cài, rồi tạo lại requirements-lock.txt bằng pip freeze.
 
 # Dữ liệu
 numpy>=1.26
