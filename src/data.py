@@ -12,6 +12,7 @@ Nhóm tự cài đặt: các hàm còn báo NotImplementedError.
 """
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -20,14 +21,40 @@ import polars as pl
 
 from src import config
 
+# CSV NetFlow v2: 43 đặc trưng + Label + Attack. Chỉ hai cột IP và Attack là chuỗi, còn lại là số.
+N_COLS_V2 = 45
+STRING_COLS = ("IPV4_SRC_ADDR", "IPV4_DST_ADDR", config.ATTACK_COL)
+RAW_LABEL_COL = "Label"
+
 
 # ------------------------------------------------------------------ nhóm tự cài đặt
 def scan_raw(dataset: str) -> pl.LazyFrame:
     """Đọc LƯỜI file CSV gốc, không nạp hết vào RAM.  (A2, B1)
 
-    Gợi ý: pl.scan_csv(config.raw_path(dataset)); ép các cột số về Float32/Int32 để tiết kiệm RAM.
+    - Cột IP và Attack đọc dạng chuỗi; mọi cột còn lại đọc dạng Float64.
+      Không dùng Int32/Float32: nhiều trường NetFlow là số nguyên không dấu 32 bit (tới 4.294.967.295,
+      vượt Int32), còn Float32 làm sai các số nguyên lớn, khiến việc đếm bản trùng lặp sai theo.
+      RAM không đáng lo vì chỉ collect() sau khi đã lấy mẫu.
+    - Kiểm tra đúng bản NetFlow v2: báo lỗi nếu thiếu cột Label hoặc Attack; cảnh báo nếu số cột khác 45.
     """
-    raise NotImplementedError("A2/B1: scan_raw")
+    path = config.raw_path(dataset)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Không thấy {path}. Tải file CSV gốc vào {config.RAW_DIR} (xem data/README.md)."
+        )
+    header = pl.read_csv(path, n_rows=0).columns
+    missing = {RAW_LABEL_COL, config.ATTACK_COL} - set(header)
+    if missing:
+        raise ValueError(
+            f"{path.name} thiếu cột {sorted(missing)}: không phải bản NetFlow v2 (xem data/README.md)"
+        )
+    if len(header) != N_COLS_V2:
+        warnings.warn(
+            f"{path.name} có {len(header)} cột, bản NetFlow v2 có {N_COLS_V2} cột: kiểm tra lại file",
+            stacklevel=2,
+        )
+    schema = {c: pl.String if c in STRING_COLS else pl.Float64 for c in header}
+    return pl.scan_csv(path, schema=schema)
 
 
 def subsample_stratified(lf: pl.LazyFrame, n_total: int, by: str = config.ATTACK_COL,
@@ -43,18 +70,63 @@ def subsample_stratified(lf: pl.LazyFrame, n_total: int, by: str = config.ATTACK
 def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Làm sạch dữ liệu.  (A2)
 
-    - Bỏ các cột trong configs/features.yaml → drop (IP, cổng nguồn).
-    - Thay ±inf bằng NaN rồi xử lý NaN (ghi rõ cách xử lý trong báo cáo).
-    - KHÔNG khử trùng lặp ở đây: S1 cần dữ liệu còn trùng; S2 khử trùng lặp trong splits.make_s2().
+    Các bước (ghi vào báo cáo, mục làm sạch dữ liệu):
+    1. Bỏ các cột trong configs/features.yaml → drop: IP nguồn, IP đích (định danh máy, gây rò rỉ)
+       và cổng nguồn (gần như ngẫu nhiên).
+    2. Bỏ các dòng thiếu nhãn (Label hoặc Attack rỗng): không dùng được để train hay đánh giá.
+    3. Ở các cột đặc trưng số: đổi ±inf thành NaN, rồi điền 0 cho mọi NaN. Không bỏ dòng, để tỉ lệ
+       các lớp không bị lệch nếu các giá trị lỗi tập trung ở một loại tấn công (±inf thường sinh ra khi
+       tính tốc độ byte/giây với thời lượng bằng 0; thông tin đó vẫn còn ở các cột thời lượng).
+       Không điền bằng trung bình hay trung vị: các thống kê đó tính trên toàn bộ dữ liệu, trước khi
+       chia train/test, nên gây rò rỉ.
+    4. KHÔNG khử trùng lặp ở đây: S1 cần dữ liệu còn trùng; S2 khử trùng lặp trong splits.make_s2().
 
-    Trả về (df đã làm sạch, stats). stats có các khoá: n_rows, n_inf, n_nan, duplicate_ratio.
+    Trả về (df đã làm sạch, stats). stats gồm:
+        n_rows_raw, n_rows        số dòng trước và sau khi làm sạch
+        n_dropped_no_label        số dòng bị bỏ vì thiếu nhãn
+        n_inf, n_nan              số giá trị ±inf và NaN ban đầu ở các cột đặc trưng (NaN không tính inf)
+        inf_by_col, nan_by_col    chi tiết theo cột, chỉ liệt kê cột có giá trị lỗi
+        duplicate_ratio           tỉ lệ bản trùng lặp, tính sau khi đã bỏ cột IP và cổng nguồn
     """
-    raise NotImplementedError("A2: clean")
+    drop_cols = config.load_yaml("features")["drop"]
+    n_raw = len(df)
+    df = df.drop(columns=[c for c in drop_cols if c in df.columns])
+
+    label_cols = [c for c in (RAW_LABEL_COL, config.ATTACK_COL) if c in df.columns]
+    df = df.loc[df[label_cols].notna().all(axis=1)].reset_index(drop=True)
+
+    not_features = {config.ID_COL, RAW_LABEL_COL, config.ATTACK_COL, config.LABEL_BIN, config.LABEL_FAMILY}
+    num_cols = [c for c in df.select_dtypes("number").columns if c not in not_features]
+    num = df[num_cols]
+    inf_by_col = np.isinf(num).sum()
+    nan_by_col = num.isna().sum()
+    df[num_cols] = num.replace([np.inf, -np.inf], np.nan).fillna(0)
+    if RAW_LABEL_COL in df.columns and pd.api.types.is_numeric_dtype(df[RAW_LABEL_COL]):
+        df[RAW_LABEL_COL] = df[RAW_LABEL_COL].astype("int8")
+
+    stats = {
+        "n_rows_raw": n_raw,
+        "n_rows": len(df),
+        "n_dropped_no_label": n_raw - len(df),
+        "n_inf": int(inf_by_col.sum()),
+        "n_nan": int(nan_by_col.sum()),
+        "inf_by_col": {c: int(v) for c, v in inf_by_col.items() if v},
+        "nan_by_col": {c: int(v) for c, v in nan_by_col.items() if v},
+        "duplicate_ratio": duplicate_ratio(df),
+    }
+    return df, stats
 
 
 def duplicate_ratio(df: pd.DataFrame, subset: list[str] | None = None) -> float:
-    """Tỉ lệ dòng là bản sao của một dòng đứng trước, tính trên đặc trưng và nhãn (bỏ row_id).  (A2, B6)"""
-    raise NotImplementedError("A2: duplicate_ratio")
+    """Tỉ lệ dòng là bản sao của một dòng đứng trước, tính trên đặc trưng và nhãn (bỏ row_id).  (A2, B6)
+
+    subset: các cột dùng để so sánh; mặc định là mọi cột trừ row_id.
+    Ví dụ: 3 dòng giống hệt nhau thì 2 dòng sau được tính là bản sao.
+    """
+    if len(df) == 0:
+        return 0.0
+    cols = list(subset) if subset is not None else [c for c in df.columns if c != config.ID_COL]
+    return float(df.duplicated(subset=cols, keep="first").mean())
 
 
 def map_labels(df: pd.DataFrame, dataset: str) -> pd.DataFrame:
