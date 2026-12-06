@@ -28,6 +28,13 @@ Tạo bằng `make data`. Hai bộ dùng chung một schema:
 
 Dữ liệu đã xử lý **vẫn còn bản ghi trùng lặp**: kịch bản S1 cần chúng. Việc khử trùng lặp nằm trong file chia (S2, S3, S4 đánh dấu bản trùng là `drop`).
 
+Cách làm sạch (`data.clean`, dùng chung cho cả hai bộ):
+
+- Cột số đọc dạng Float64 (`data.scan_raw`), vì nhiều trường NetFlow vượt giới hạn Int32.
+- Bỏ cột IP nguồn, IP đích, cổng nguồn; bỏ dòng thiếu `Label` hoặc `Attack`.
+- Ở cột đặc trưng số: ±inf đổi thành NaN, mọi NaN điền 0. Không bỏ dòng để tỉ lệ các lớp không bị lệch; không điền trung bình hay trung vị vì gây rò rỉ trước khi chia train/test.
+- `make data` in ra số giá trị ±inf, NaN theo từng cột và tỉ lệ trùng lặp: chép các số này vào báo cáo (Bảng 2.2).
+
 ## 3. File chia → `data/splits/{bộ}_{kịch bản}.parquet`
 
 Tạo bằng `make splits`. Hai cột: `row_id` và `split` ∈ {`train`, `cal`, `test`, `drop`}.
