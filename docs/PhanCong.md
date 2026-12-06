@@ -21,25 +21,25 @@
 
 **File phụ trách:** `src/config.py`, `src/data.py`, `src/preprocessing.py`, `src/models/classifiers.py`, `src/explain.py`, `src/attacks.py`, `tests/test_preprocessing.py`, `tests/test_attacks.py`, `scripts/01`, `03`, `05`, notebook `A01`–`A04`.
 
-- [ ] **A1 · Tạo repo, môi trường, cấu trúc thư mục, `src/config.py`** · tuần 1 · 🔴
+- [x] **A1 · Tạo repo, môi trường, cấu trúc thư mục, `src/config.py`** · tuần 1 · 🔴
   - [x] Cấu trúc thư mục theo README
   - [x] `src/config.py`: đường dẫn, tên cột, `RANDOM_STATE = 42`
   - [x] `requirements.txt`
-  - [ ] Khởi tạo Git và đẩy lên GitHub (thư mục `Project_ML` trên máy hiện chưa phải repo Git)
-  - [ ] Cài môi trường, chốt phiên bản bằng `pip freeze > requirements-lock.txt` rồi commit
-  - [ ] `make test` chạy được (test của hàm chưa cài đặt được bỏ qua)
+  - [x] Khởi tạo Git và đẩy lên GitHub
+  - [x] Cài môi trường, chốt phiên bản bằng `pip freeze > requirements-lock.txt` rồi commit
+  - [x] `make test` chạy được (test của hàm chưa cài đặt được bỏ qua)
 - [ ] **A2 · Tải và làm sạch NF-UNSW-NB15-v2** · tuần 1 · 🔴 · R1
-  - [ ] Tải `NF-UNSW-NB15-v2.csv` vào `data/raw/` (đúng bản NetFlow v2: 45 cột, có `Label` và `Attack`)
-  - [ ] `data.scan_raw`: đọc lười bằng Polars
-  - [ ] `data.clean`: bỏ IP và cổng nguồn, xử lý ±inf/NaN, ghi rõ cách xử lý
-  - [ ] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp
-  - [ ] `make data` tạo `data/processed/unsw.parquet` đúng schema chung
-- [ ] **A3 · EDA bộ UNSW** · tuần 1 · 🔴 · R1
-  - [ ] Notebook `A01_eda_unsw`: phân phối lớp
-  - [ ] Phân phối đặc trưng theo lớp (thang log)
-  - [ ] Tương quan giữa các đặc trưng
-  - [ ] PCA 2 chiều
-  - [ ] Hình lưu ở `results/figures/a3_*.png`
+  - [x] Tải `NF-UNSW-NB15-v2.csv` vào `data/raw/` (đúng bản NetFlow v2: 45 cột, có `Label` và `Attack`)
+  - [x] `data.scan_raw`: đọc lười bằng Polars
+  - [x] `data.clean`: bỏ IP và cổng nguồn, xử lý ±inf/NaN, ghi rõ cách xử lý
+  - [x] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp (UNSW: 63,83%)
+  - [ ] `make data` tạo `data/processed/unsw.parquet` đúng schema chung (chờ `map_labels` ở A4 và quyết định có subsample UNSW không)
+- [x] **A3 · EDA bộ UNSW** · tuần 1 · 🔴 · R1
+  - [x] Notebook `A01_eda_unsw`: phân phối lớp
+  - [x] Phân phối đặc trưng theo lớp (thang log)
+  - [x] Tương quan giữa các đặc trưng
+  - [x] PCA 2 chiều
+  - [x] Hình lưu ở `results/figures/a3_*.png`
 - [ ] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
   - [x] Bản nháp `configs/label_mapping.yaml`
   - [ ] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu
