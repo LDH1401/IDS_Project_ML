@@ -42,8 +42,8 @@
   - [x] Hình lưu ở `results/figures/a3_*.png`
 - [ ] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
   - [x] Bản nháp `configs/label_mapping.yaml`
-  - [ ] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu
-  - [ ] `data.map_labels`: thêm `label_bin`, `label_family`; báo lỗi khi gặp nhãn lạ
+  - [ ] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu (UNSW: khớp 10/10 tên; CIC-2018: chờ dữ liệu của B1)
+  - [x] `data.map_labels`: thêm `label_bin`, `label_family`; báo lỗi khi gặp nhãn lạ
   - [ ] Chốt cùng B ở buổi họp cuối tuần 1 (C1)
 - [ ] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
   - [ ] `preprocessing.feature_columns`: bỏ cột nhãn, IP, cổng nguồn; bỏ được từng nhóm shortcut

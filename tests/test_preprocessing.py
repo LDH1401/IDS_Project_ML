@@ -1,5 +1,6 @@
 """Kiểm tra làm sạch, ánh xạ nhãn và tiền xử lý (A2, A4, A5)."""
 import numpy as np
+import pandas as pd
 import polars as pl
 import pytest
 from helpers import make_flows, needs_impl
@@ -83,6 +84,28 @@ def test_map_labels_tao_dung_cot():
     assert (out.loc[benign, config.LABEL_BIN] == 0).all()
     assert (out.loc[~benign, config.LABEL_BIN] == 1).all()
     assert (out.loc[benign, config.LABEL_FAMILY] == config.BENIGN).all()
+
+
+def test_map_labels_khong_phan_biet_hoa_thuong_va_khoang_trang():
+    df = pd.DataFrame({config.ATTACK_COL: [" exploits ", "DOS", "benign", "Worms"], "IN_BYTES": [1.0, 2.0, 3.0, 4.0]})
+    out = data.map_labels(df, "unsw")
+    assert out[config.LABEL_FAMILY].tolist() == ["exploit-web", "dos", config.BENIGN, "bot-backdoor"]
+    assert out[config.LABEL_BIN].tolist() == [1, 1, 0, 1]
+    assert out[config.ATTACK_COL].tolist() == df[config.ATTACK_COL].tolist()   # giữ nguyên tên gốc
+    assert config.LABEL_FAMILY not in df.columns                               # không sửa df đầu vào
+
+
+def test_map_labels_liet_ke_du_cac_nhan_la():
+    df = pd.DataFrame({config.ATTACK_COL: ["Benign", "Lạ 1", "Lạ 2", "Lạ 1", None]})
+    with pytest.raises(ValueError, match="Lạ 1") as err:
+        data.map_labels(df, "unsw")
+    assert "Lạ 2" in str(err.value) and "<trống>" in str(err.value)
+
+
+def test_map_labels_canh_bao_khi_lech_label_goc():
+    df = pd.DataFrame({config.ATTACK_COL: ["Benign", "DoS"], data.RAW_LABEL_COL: [1, 1]})
+    with pytest.warns(UserWarning, match="1 dòng"):
+        data.map_labels(df, "unsw")
 
 
 @needs_impl

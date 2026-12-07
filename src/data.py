@@ -134,8 +134,41 @@ def map_labels(df: pd.DataFrame, dataset: str) -> pd.DataFrame:
 
     - So khớp tên tấn công không phân biệt hoa thường, bỏ khoảng trắng ở hai đầu.
     - Báo ValueError, liệt kê đủ các nhãn lạ, nếu cột Attack có giá trị chưa có trong file ánh xạ.
+    - Báo ValueError nếu file ánh xạ trỏ tới họ không có trong `families`, hoặc một tên bị ánh xạ tới hai họ.
+    - Nếu có cột Label gốc: cảnh báo khi label_bin lệch với Label (nhãn gốc không nhất quán).
+    Cột Attack giữ nguyên giá trị gốc; trả về bản sao có thêm label_bin (int8) và label_family.
     """
-    raise NotImplementedError("A4: map_labels")
+    config.check_dataset(dataset)
+    cfg = config.load_yaml("label_mapping")
+    families = set(cfg["families"])
+    lookup: dict[str, str] = {}
+    for name, fam in cfg[dataset].items():
+        key = str(name).strip().lower()
+        if fam not in families:
+            raise ValueError(f"label_mapping.yaml ({dataset}): {name!r} trỏ tới họ {fam!r} không có trong families")
+        if lookup.get(key, fam) != fam:
+            raise ValueError(f"label_mapping.yaml ({dataset}): {name!r} bị ánh xạ tới hai họ khác nhau")
+        lookup[key] = fam
+
+    attack = df[config.ATTACK_COL]
+    family = attack.astype("string").str.strip().str.lower().map(lookup)
+    unknown = family.isna()
+    if unknown.any():
+        names = sorted({"<trống>" if pd.isna(v) else str(v) for v in attack[unknown].unique()})
+        raise ValueError(
+            f"{int(unknown.sum()):,} dòng có tên tấn công chưa có trong configs/label_mapping.yaml "
+            f"({dataset}): {names}. Thêm các tên này vào file ánh xạ rồi chạy lại."
+        )
+
+    out = df.copy()
+    out[config.LABEL_BIN] = (family != config.BENIGN).astype("int8").to_numpy()
+    out[config.LABEL_FAMILY] = family.astype(str).to_numpy()
+    if RAW_LABEL_COL in out.columns:
+        raw = pd.to_numeric(out[RAW_LABEL_COL], errors="coerce")
+        n_diff = int((raw.notna() & (raw != out[config.LABEL_BIN])).sum())
+        if n_diff:
+            warnings.warn(f"{n_diff:,} dòng có label_bin khác cột Label gốc: kiểm tra lại dữ liệu", stacklevel=2)
+    return out
 
 
 # ------------------------------------------------------------------ đã viết sẵn
