@@ -28,12 +28,12 @@
   - [x] Khởi tạo Git và đẩy lên GitHub
   - [x] Cài môi trường, chốt phiên bản bằng `pip freeze > requirements-lock.txt` rồi commit
   - [x] `make test` chạy được (test của hàm chưa cài đặt được bỏ qua)
-- [ ] **A2 · Tải và làm sạch NF-UNSW-NB15-v2** · tuần 1 · 🔴 · R1
+- [x] **A2 · Tải và làm sạch NF-UNSW-NB15-v2** · tuần 1 · 🔴 · R1
   - [x] Tải `NF-UNSW-NB15-v2.csv` vào `data/raw/` (đúng bản NetFlow v2: 45 cột, có `Label` và `Attack`)
   - [x] `data.scan_raw`: đọc lười bằng Polars
   - [x] `data.clean`: bỏ IP và cổng nguồn, xử lý ±inf/NaN, ghi rõ cách xử lý
   - [x] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp (UNSW: 63,83%)
-  - [ ] `make data` tạo `data/processed/unsw.parquet` đúng schema chung (chờ `map_labels` ở A4 và quyết định có subsample UNSW không)
+  - [x] `make data` tạo `data/processed/unsw.parquet` đúng schema chung (giữ toàn bộ 2.390.275 flow, không lấy mẫu)
 - [x] **A3 · EDA bộ UNSW** · tuần 1 · 🔴 · R1
   - [x] Notebook `A01_eda_unsw`: phân phối lớp
   - [x] Phân phối đặc trưng theo lớp (thang log)
@@ -42,7 +42,7 @@
   - [x] Hình lưu ở `results/figures/a3_*.png`
 - [ ] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
   - [x] Bản nháp `configs/label_mapping.yaml`
-  - [ ] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu (UNSW: khớp 10/10 tên; CIC-2018: chờ dữ liệu của B1)
+  - [x] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu (UNSW: khớp 10/10 tên; CIC-2018: khớp 15/15 tên)
   - [x] `data.map_labels`: thêm `label_bin`, `label_family`; báo lỗi khi gặp nhãn lạ
   - [ ] Chốt cùng B ở buổi họp cuối tuần 1 (C1)
 - [ ] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
@@ -104,12 +104,12 @@
 
 **File phụ trách:** `src/splits.py`, `src/models/anomaly.py`, `src/models/hybrid.py`, `src/evaluate.py`, `src/conformal.py`, `src/shift.py`, `src/tracking.py`, `src/plots.py`, `tests/test_splits.py`, `tests/test_tracking.py`, `scripts/02`, `04`, `06`, notebook `B01`–`B05` và `C01`.
 
-- [ ] **B1 · Tải, subsample và làm sạch NF-CSE-CIC-IDS2018-v2** · tuần 1 · 🔴 · R1
-  - [ ] Bắt đầu tải ngay ngày đầu (file vài GB) vào `data/raw/`
-  - [ ] Đọc bằng `data.scan_raw` (dùng chung với A2), không dùng `pd.read_csv` cho cả file
-  - [ ] `data.subsample_stratified`: khoảng 1 triệu flow, giữ toàn bộ lớp hiếm
-  - [ ] Ghi tỉ lệ trùng lặp
-  - [ ] `data/processed/cic2018.parquet` đúng schema chung; giao cho A ở mốc tuần 2
+- [x] **B1 · Tải, subsample và làm sạch NF-CSE-CIC-IDS2018-v2** · tuần 1 · 🔴 · R1 · A làm
+  - [x] Bắt đầu tải ngay ngày đầu (file vài GB) vào `data/raw/` (CSV 3,2 GB, 18.893.708 flow)
+  - [x] Đọc bằng `data.scan_raw` (dùng chung với A2), không dùng `pd.read_csv` cho cả file
+  - [x] `data.subsample_stratified`: khoảng 1 triệu flow, giữ toàn bộ lớp hiếm (loại tấn công nào có không quá 10.000 flow được giữ hết)
+  - [x] Ghi tỉ lệ trùng lặp (CIC-2018: 52,16% trên file gốc, 42,91% trên mẫu 1 triệu flow)
+  - [x] `data/processed/cic2018.parquet` đúng schema chung; giao cho A ở mốc tuần 2
 - [ ] **B2 · EDA bộ CIC-2018** · tuần 1 · 🔴 · R1
   - [ ] Notebook `B01_eda_cic2018`, cùng các mục như A3
   - [ ] So sánh nhanh với UNSW

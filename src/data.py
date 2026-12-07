@@ -26,6 +26,10 @@ N_COLS_V2 = 45
 STRING_COLS = ("IPV4_SRC_ADDR", "IPV4_DST_ADDR", config.ATTACK_COL)
 RAW_LABEL_COL = "Label"
 
+# Lấy mẫu (B1): lớp có không quá MIN_PER_CLASS dòng được giữ hết; lớp lớn hơn được ít nhất chừng ấy dòng.
+MIN_PER_CLASS = 10_000
+_ROW_IDX = "__row_idx"            # cột tạm: số thứ tự dòng trong file gốc
+
 
 # ------------------------------------------------------------------ nhóm tự cài đặt
 def scan_raw(dataset: str) -> pl.LazyFrame:
@@ -58,13 +62,104 @@ def scan_raw(dataset: str) -> pl.LazyFrame:
 
 
 def subsample_stratified(lf: pl.LazyFrame, n_total: int, by: str = config.ATTACK_COL,
-                         seed: int = config.RANDOM_STATE) -> pd.DataFrame:
-    """Lấy mẫu phân tầng khoảng n_total dòng, GIỮ TOÀN BỘ các lớp hiếm.  (B1)
+                         seed: int = config.RANDOM_STATE,
+                         min_per_class: int = MIN_PER_CLASS) -> pd.DataFrame:
+    """Lấy mẫu phân tầng đúng n_total dòng theo cột `by`, GIỮ TOÀN BỘ các lớp hiếm.  (B1)
 
-    Gợi ý: đếm số dòng mỗi lớp trên LazyFrame; lớp nhỏ giữ hết; phần ngân sách còn lại chia cho
-    các lớp lớn theo tỉ lệ. Chỉ gọi .collect() sau khi đã lọc, rồi .to_pandas().
+    Số dòng giữ lại của mỗi lớp (xem _quotas):
+    - lớp có không quá min_per_class dòng: giữ hết;
+    - lớp lớn hơn: max(min_per_class, λ × số dòng của lớp), cùng một λ cho mọi lớp, chọn λ để tổng
+      đúng bằng n_total. Các lớp lớn giữ nguyên tỉ lệ với nhau; lớp vừa không bị lấy mẫu đến mức
+      còn quá ít dòng.
+    Đọc file hai lượt, không lần nào nạp cả file vào RAM:
+    1. chỉ đọc cột `by`, đếm từng lớp rồi bốc ngẫu nhiên số thứ tự các dòng cần giữ (numpy, seed cố định);
+    2. đọc lại cả file và chỉ giữ các dòng đã bốc, thứ tự dòng như trong file gốc.
+    Nếu n_total không nhỏ hơn số dòng của file thì giữ toàn bộ.
+    Số dòng mỗi lớp trước và sau khi lấy mẫu nằm ở df.attrs["subsample"]: {lớp: (số dòng gốc, số dòng giữ)}.
     """
-    raise NotImplementedError("B1: subsample_stratified")
+    if n_total <= 0:
+        raise ValueError(f"n_total phải dương, nhận được {n_total}")
+    groups = (
+        lf.select(by).with_row_index(_ROW_IDX)
+        .group_by(by).agg(pl.col(_ROW_IDX))
+        .collect(engine="streaming")
+    )
+    names = groups[by].to_list()
+    rows = dict(zip(names, groups[_ROW_IDX]))
+    counts = {k: len(v) for k, v in rows.items()}
+    quotas = _quotas(counts, n_total, min_per_class)
+
+    rng = np.random.default_rng(seed)
+    keep = []
+    for name in sorted(rows, key=_class_order):                   # thứ tự cố định để kết quả lặp lại được
+        idx, q = rows[name].to_numpy(), quotas[name]
+        keep.append(idx if q >= len(idx) else rng.choice(idx, size=q, replace=False))
+    keep = np.sort(np.concatenate(keep))
+
+    out = (
+        lf.with_row_index(_ROW_IDX)
+        .filter(pl.col(_ROW_IDX).is_in(pl.Series(keep).implode()))
+        .drop(_ROW_IDX)
+        .collect(engine="streaming")
+    )
+    got = dict(out.group_by(by).len().iter_rows())
+    if got != {k: q for k, q in quotas.items() if q}:
+        raise RuntimeError("Số dòng lấy được không khớp kế hoạch lấy mẫu: thứ tự dòng giữa hai lượt đọc bị lệch")
+    df = out.to_pandas()
+    df.attrs["subsample"] = {
+        "<trống>" if k is None else str(k): (counts[k], quotas[k]) for k in sorted(counts, key=_class_order)
+    }
+    return df
+
+
+def _class_order(name) -> tuple:
+    return (name is None, str(name))
+
+
+def _quotas(counts: dict, n_total: int, min_per_class: int) -> dict:
+    """Chia ngân sách n_total dòng cho các lớp (dùng trong subsample_stratified). Tính bằng số nguyên nên
+    tổng luôn đúng bằng n_total; phần lẻ cấp cho các lớp có phần dư lớn nhất.
+    Nếu riêng mức sàn min_per_class đã vượt ngân sách: mọi lớp bị chặn ở cùng một trần (lớp nhỏ hơn trần vẫn giữ hết).
+    """
+    if n_total >= sum(counts.values()):
+        return dict(counts)
+    if sum(min(c, min_per_class) for c in counts.values()) >= n_total:
+        return _cap_quotas(counts, n_total)
+
+    quota = {k: c for k, c in counts.items() if c <= min_per_class}         # lớp hiếm: giữ hết
+    big = {k: c for k, c in counts.items() if c > min_per_class}
+    budget = n_total - sum(quota.values())
+    while True:                                   # lớp nào chia theo tỉ lệ được ít hơn mức sàn thì nhận mức sàn
+        total = sum(big.values())
+        small = [k for k, c in big.items() if budget * c < min_per_class * total]
+        if not small:
+            break
+        for k in small:
+            quota[k] = min_per_class
+            budget -= min_per_class
+            del big[k]
+    share = {k: divmod(budget * c, total) for k, c in big.items()}           # λ = budget / total
+    leftover = budget - sum(q for q, _ in share.values())
+    by_remainder = sorted(share, key=lambda k: (-share[k][1], _class_order(k)))
+    for k in big:
+        quota[k] = share[k][0] + (k in by_remainder[:leftover])
+    return quota
+
+
+def _cap_quotas(counts: dict, n_total: int) -> dict:
+    """Mọi lớp lấy min(số dòng, T), chọn trần T để tổng đúng bằng n_total."""
+    quota, budget = {}, n_total
+    items = sorted(counts.items(), key=lambda kv: (kv[1], _class_order(kv[0])))
+    for i, (k, c) in enumerate(items):
+        left = len(items) - i
+        if c * left <= budget:
+            quota[k], budget = c, budget - c
+            continue
+        cap, extra = divmod(budget, left)                 # các lớp còn lại đều lớn hơn trần
+        for j, (k2, _) in enumerate(items[i:]):
+            quota[k2] = cap + (j < extra)
+        break
+    return quota
 
 
 def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
@@ -117,12 +212,22 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return df, stats
 
 
-def duplicate_ratio(df: pd.DataFrame, subset: list[str] | None = None) -> float:
-    """Tỉ lệ dòng là bản sao của một dòng đứng trước, tính trên đặc trưng và nhãn (bỏ row_id).  (A2, B6)
+def duplicate_ratio(df: pd.DataFrame | pl.LazyFrame, subset: list[str] | None = None) -> float:
+    """Tỉ lệ dòng là bản sao của một dòng đứng trước, tính trên đặc trưng và nhãn (bỏ row_id).  (A2, B1, B6)
 
     subset: các cột dùng để so sánh; mặc định là mọi cột trừ row_id.
     Ví dụ: 3 dòng giống hệt nhau thì 2 dòng sau được tính là bản sao.
+    Nhận cả pl.LazyFrame (B1): khi đó đọc theo luồng và so sánh mã băm 64 bit của từng dòng, nên dùng được
+    cho file CSV gốc quá lớn so với RAM. Xác suất hai dòng khác nhau trùng mã băm là không đáng kể.
     """
+    if isinstance(df, pl.LazyFrame):
+        names = df.collect_schema().names()
+        cols = list(subset) if subset is not None else [c for c in names if c != config.ID_COL]
+        n, n_unique = (
+            df.select(n=pl.len(), n_unique=pl.struct(cols).hash(seed=0).n_unique())
+            .collect(engine="streaming").row(0)
+        )
+        return 1 - n_unique / n if n else 0.0
     if len(df) == 0:
         return 0.0
     cols = list(subset) if subset is not None else [c for c in df.columns if c != config.ID_COL]
