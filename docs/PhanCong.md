@@ -205,9 +205,9 @@
 Cả nhóm viết chung trên [Google Docs](https://docs.google.com/document/d/1PWkizUIBAZn_pZc29BnB8rvbn9BH37Zu/edit).
 
 - [ ] **Chương 1. Giới thiệu:** vấn đề, mục tiêu, câu hỏi nghiên cứu RQ1–RQ4 · viết: chung
-- [ ] **Chương 2. Dữ liệu:** hai bộ dữ liệu, lý do chọn, làm sạch, EDA, ánh xạ nhãn · viết: B (A viết phần UNSW) · review: A
-- [ ] **Chương 3. Phương pháp:** tiền xử lý, bộ phân loại, bộ phát hiện bất thường, hệ lai · viết: A (tiền xử lý, bộ phân loại), B (bộ bất thường, hệ lai) · review chéo
-- [ ] **Chương 4. Kết quả S1–S4:** bảng chính, biểu đồ sụt giảm · viết: B · review: A
+- [x] **Chương 2. Dữ liệu:** hai bộ dữ liệu, lý do chọn, làm sạch, EDA, ánh xạ nhãn · viết: B (A viết phần UNSW) · review: A · A viết cả chương vào file Word ngày 07/12, chờ review
+- [ ] **Chương 3. Phương pháp:** tiền xử lý, bộ phân loại, bộ phát hiện bất thường, hệ lai · viết: A (tiền xử lý, bộ phân loại), B (bộ bất thường, hệ lai) · review chéo · đã viết mục 3.6 (kịch bản, cách chia, thước đo) ngày 07/12
+- [ ] **Chương 4. Kết quả S1–S4:** bảng chính, biểu đồ sụt giảm · viết: B · review: A · đã viết mục 4.1 cho các bước dữ liệu ngày 07/12
 - [ ] **Chương 5. Phân tích lỗi:** confusion matrix, SHAP, shortcut, case study, dịch chuyển · viết: A (SHAP, shortcut, case study), B (confusion matrix, dịch chuyển) · review chéo
 - [ ] **Chương 6. Mở rộng:** tấn công đối kháng, phòng vệ, conformal · viết: A (đối kháng), B (conformal, mức 2) · review chéo
 - [ ] **Chương 7. Kết luận, hạn chế:** trả lời RQ1–RQ4, hạn chế, hướng phát triển · viết: chung
