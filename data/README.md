@@ -9,8 +9,11 @@ Thư mục này **không đưa lên Git** (trừ file README này). Hai người
 | NF-UNSW-NB15-v2 | `NF-UNSW-NB15-v2.csv` | A (A2) |
 | NF-CSE-CIC-IDS2018-v2 | `NF-CSE-CIC-IDS2018-v2.csv` | B (B1) |
 
-- Nguồn: trang NIDS Datasets (NetFlow) của Đại học Queensland, hoặc bản mirror trên Kaggle.
-- Phải đúng **bản NetFlow v2** (45 cột, có `Label` và `Attack`). Nếu thấy khoảng 80 cột (CICFlowMeter) hoặc nhiều file chia theo ngày, đó là bản gốc, sai bộ.
+- Nguồn: trang [NIDS Datasets](https://staff.itee.uq.edu.au/marius/NIDS_datasets/) của Đại học Queensland, mục NetFlow V2. Tải tự do, không cần đăng ký:
+  - NF-UNSW-NB15-v2: <https://rdm.uq.edu.au/files/8c6e2a00-ef9c-11ed-827d-e762de186848>
+  - NF-CSE-CIC-IDS2018-v2 (zip 612 MB, CSV 3,2 GB): <https://rdm.uq.edu.au/files/ce5161d0-ef9c-11ed-827d-e762de186848>
+- File zip có dạng BagIt: file CSV nằm trong thư mục `data/` bên trong. Kiểm tra file sau khi giải nén bằng `sha1sum -c manifest-sha1.txt`, chạy trong thư mục vừa giải nén.
+- Phải đúng **bản NetFlow v2** (45 cột, có `Label` và `Attack`), không phải v1 hay v3. Nếu thấy khoảng 80 cột (CICFlowMeter) hoặc nhiều file chia theo ngày, đó là bản gốc, sai bộ.
 - Nếu file giải nén có tên khác, sửa `RAW_FILES` trong `src/config.py`, không đổi tên ở chỗ khác.
 - File CIC-2018 rất lớn (vài GB): đọc bằng `data.scan_raw()` (Polars, đọc lười), không dùng `pd.read_csv` cho cả file.
 
@@ -26,7 +29,20 @@ Tạo bằng `make data`. Hai bộ dùng chung một schema:
 | `label_bin` | 0 = Benign, 1 = tấn công |
 | `label_family` | họ tấn công chung (`configs/label_mapping.yaml`) |
 
+Ngoài các cột trên, file còn giữ cột `Label` gốc (0/1, trùng với `label_bin`); cột này nằm trong `preprocessing.NON_FEATURE_COLS` nên không bao giờ được dùng làm đặc trưng.
+
 Dữ liệu đã xử lý **vẫn còn bản ghi trùng lặp**: kịch bản S1 cần chúng. Việc khử trùng lặp nằm trong file chia (S2, S3, S4 đánh dấu bản trùng là `drop`).
+
+Kích thước và cách lấy mẫu (`N_SUBSAMPLE` trong `scripts/01_prepare_data.py`):
+
+| Bộ | File gốc | Đã xử lý | Tỉ lệ trùng lặp |
+|---|---|---|---|
+| UNSW | 2.390.275 flow | giữ toàn bộ, 72 MB | 63,83% |
+| CIC-2018 | 18.893.708 flow | lấy mẫu 1.000.000 flow, 39 MB | 52,16% trên file gốc; 42,91% trên mẫu |
+
+- CIC-2018 không nạp nổi vào RAM nên được lấy mẫu phân tầng theo cột `Attack` (`data.subsample_stratified`, seed 42). Loại tấn công nào có không quá 10.000 flow thì giữ hết. Loại lớn hơn được ít nhất 10.000 flow; phần ngân sách còn lại chia cho các loại lớn theo đúng tỉ lệ của chúng.
+- Kết quả: Benign chiếm 83,4% mẫu (88,0% trong file gốc). `make data` in bảng số flow của từng loại trước và sau khi lấy mẫu.
+- Mẫu có ít bản trùng hơn file gốc: Benign chỉ được bốc 5%, nên hiếm khi hai bản sao của cùng một flow Benign cùng được chọn. Khi so sánh S1 với S2 (B6), dùng tỉ lệ trên mẫu.
 
 Cách làm sạch (`data.clean`, dùng chung cho cả hai bộ):
 

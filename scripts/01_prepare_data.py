@@ -10,14 +10,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import config, data  # noqa: E402
 
-# Kế hoạch mục 2.4: khoảng 1 triệu flow mỗi bộ, giữ toàn bộ lớp hiếm. None = giữ toàn bộ.
-N_SUBSAMPLE = {"unsw": 1_000_000, "cic2018": 1_000_000}
+# Số flow giữ lại mỗi bộ; None = giữ toàn bộ. Lấy mẫu phân tầng, giữ toàn bộ lớp hiếm (data.subsample_stratified).
+# UNSW giữ toàn bộ: 2,39 triệu flow vừa RAM; lấy mẫu sẽ bỏ mất phần lớn các lớp tấn công vốn chỉ chiếm 4%.
+# CIC-2018 có 18,9 triệu flow, không nạp nổi vào RAM: lấy mẫu 1 triệu.
+N_SUBSAMPLE = {"unsw": None, "cic2018": 1_000_000}
 
 
 def prepare(dataset: str) -> None:
     lf = data.scan_raw(dataset)
     n = N_SUBSAMPLE[dataset]
-    df = data.subsample_stratified(lf, n) if n else lf.collect().to_pandas()
+    if n:
+        drop = set(config.load_yaml("features")["drop"])
+        dup_raw = data.duplicate_ratio(lf.select([c for c in lf.collect_schema().names() if c not in drop]))
+        df = data.subsample_stratified(lf, n)
+        plan = df.attrs["subsample"]
+        n_raw = sum(c for c, _ in plan.values())
+        print(f"{dataset}: lấy mẫu {n_raw:,} → {len(df):,} flow "
+              f"(lớp không quá {data.MIN_PER_CLASS:,} dòng được giữ hết)")
+        width = max(map(len, plan))
+        for name, (c, q) in sorted(plan.items(), key=lambda kv: -kv[1][0]):
+            print(f"    {name:<{width}}  {c:>12,} → {q:>9,}  ({q / c:.1%})")
+        print(f"  tỉ lệ trùng lặp trên toàn bộ file gốc, trước khi lấy mẫu: {dup_raw:.2%}")
+    else:
+        df = lf.collect().to_pandas()
     df, stats = data.clean(df)
     df = data.map_labels(df, dataset)
     path = data.save_processed(df, dataset)

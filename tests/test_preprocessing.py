@@ -1,5 +1,6 @@
-"""Kiểm tra làm sạch, ánh xạ nhãn và tiền xử lý (A2, A4, A5)."""
+"""Kiểm tra làm sạch, lấy mẫu, ánh xạ nhãn và tiền xử lý (A2, A4, A5, B1)."""
 import numpy as np
+import pandas as pd
 import polars as pl
 import pytest
 from helpers import make_flows, needs_impl
@@ -39,6 +40,49 @@ def test_duplicate_ratio_dem_dung_ban_sao():
     df = make_flows(100, n_duplicates=10)        # 10 bản sao, chỉ khác nhau ở row_id
     assert data.duplicate_ratio(df) == pytest.approx(10 / 110)
     assert data.duplicate_ratio(df.iloc[:0]) == 0.0
+    assert data.duplicate_ratio(pl.from_pandas(df).lazy()) == pytest.approx(10 / 110)   # đọc lười cho kết quả như pandas
+
+
+def test_chia_ngan_sach_giu_lop_hiem_va_ty_le():
+    counts = {"Benign": 900_000, "A": 300_000, "B": 30_000, "C": 5_000}
+    q = data._quotas(counts, 200_000, min_per_class=10_000)
+    assert sum(q.values()) == 200_000
+    assert q["C"] == 5_000                        # lớp hiếm: giữ hết
+    assert q["B"] == 10_000                       # chia theo tỉ lệ được quá ít → nhận mức sàn
+    assert q["Benign"] == 3 * q["A"]              # các lớp lớn giữ nguyên tỉ lệ 3 : 1
+
+
+def test_chia_ngan_sach_tong_luon_dung():
+    counts = {"a": 1_234_567, "b": 98_765, "c": 43_210, "d": 9_999, "e": 777, "f": 3}
+    for n_total in (50_000, 77_777, 123_457, 500_001):
+        q = data._quotas(counts, n_total, min_per_class=10_000)
+        assert sum(q.values()) == n_total
+        assert all(min(c, 10_000) <= q[k] <= c for k, c in counts.items())
+    small = {"a": 50, "b": 500, "c": 5_000}
+    assert data._quotas(small, 10_000, min_per_class=100) == small                    # đủ ngân sách: giữ hết
+    assert data._quotas(small, 600, min_per_class=10_000) == {"a": 50, "b": 275, "c": 275}   # sàn vượt ngân sách
+
+
+def test_subsample_stratified_giu_lop_hiem_va_dung_dong(tmp_path):
+    df = make_flows(3000, n_duplicates=0)
+    df.loc[df.index[::150], config.ATTACK_COL] = "Worms"          # 20 dòng: lớp hiếm
+    df.to_csv(tmp_path / "flows.csv", index=False)
+    lf = pl.scan_csv(tmp_path / "flows.csv")
+
+    out = data.subsample_stratified(lf, 1000, min_per_class=100)
+    assert len(out) == 1000
+    assert out.attrs["subsample"]["Worms"] == (20, 20)
+    assert set(df.loc[df[config.ATTACK_COL] == "Worms", config.ID_COL]) <= set(out[config.ID_COL])
+    assert out[config.ATTACK_COL].value_counts().drop("Worms").min() >= 100
+    assert out[config.ID_COL].is_monotonic_increasing             # giữ thứ tự dòng của file gốc
+    src = df.set_index(config.ID_COL).loc[out[config.ID_COL]]     # mỗi dòng lấy ra khớp đúng dòng gốc
+    pd.testing.assert_frame_equal(out.set_index(config.ID_COL), src, check_dtype=False)
+
+    again = data.subsample_stratified(lf, 1000, min_per_class=100)
+    other = data.subsample_stratified(lf, 1000, min_per_class=100, seed=1)
+    assert again[config.ID_COL].tolist() == out[config.ID_COL].tolist()
+    assert other[config.ID_COL].tolist() != out[config.ID_COL].tolist()
+    assert len(data.subsample_stratified(lf, 10_000)) == 3000     # ngân sách đủ: giữ toàn bộ
 
 
 def test_clean_dien_0_va_bo_dong_thieu_nhan():
@@ -83,6 +127,28 @@ def test_map_labels_tao_dung_cot():
     assert (out.loc[benign, config.LABEL_BIN] == 0).all()
     assert (out.loc[~benign, config.LABEL_BIN] == 1).all()
     assert (out.loc[benign, config.LABEL_FAMILY] == config.BENIGN).all()
+
+
+def test_map_labels_khong_phan_biet_hoa_thuong_va_khoang_trang():
+    df = pd.DataFrame({config.ATTACK_COL: [" exploits ", "DOS", "benign", "Worms"], "IN_BYTES": [1.0, 2.0, 3.0, 4.0]})
+    out = data.map_labels(df, "unsw")
+    assert out[config.LABEL_FAMILY].tolist() == ["exploit-web", "dos", config.BENIGN, "bot-backdoor"]
+    assert out[config.LABEL_BIN].tolist() == [1, 1, 0, 1]
+    assert out[config.ATTACK_COL].tolist() == df[config.ATTACK_COL].tolist()   # giữ nguyên tên gốc
+    assert config.LABEL_FAMILY not in df.columns                               # không sửa df đầu vào
+
+
+def test_map_labels_liet_ke_du_cac_nhan_la():
+    df = pd.DataFrame({config.ATTACK_COL: ["Benign", "Lạ 1", "Lạ 2", "Lạ 1", None]})
+    with pytest.raises(ValueError, match="Lạ 1") as err:
+        data.map_labels(df, "unsw")
+    assert "Lạ 2" in str(err.value) and "<trống>" in str(err.value)
+
+
+def test_map_labels_canh_bao_khi_lech_label_goc():
+    df = pd.DataFrame({config.ATTACK_COL: ["Benign", "DoS"], data.RAW_LABEL_COL: [1, 1]})
+    with pytest.warns(UserWarning, match="1 dòng"):
+        data.map_labels(df, "unsw")
 
 
 @needs_impl
