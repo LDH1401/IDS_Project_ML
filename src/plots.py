@@ -20,6 +20,19 @@ COLORS = {
 }
 SCENARIO_ORDER = ("S1", "S2", "S3", "S4")
 
+# Màu cố định cho từng họ tấn công (configs/label_mapping.yaml → families) và từng bộ dữ liệu, để hình
+# của mọi notebook so sánh được với nhau. "other" màu xám để không lẫn với màu xanh của benign.
+FAMILY_COLORS = {
+    "benign": COLORS["benign"],
+    "exploit-web": "#ff7f0e",
+    "other": "#7f7f7f",
+    "recon": "#d62728",
+    "dos": "#9467bd",
+    "bot-backdoor": "#8c564b",
+    "bruteforce": "#e377c2",
+}
+DATASET_COLORS = {"unsw": "#2563EB", "cic2018": "#D97706"}
+
 _FIG_NAME = re.compile(r"^[abc]\d{1,2}_[a-z0-9-]+$")
 
 
