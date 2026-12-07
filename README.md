@@ -82,7 +82,7 @@ Trong mỗi phần của tên file chỉ dùng chữ, số và dấu gạch ngan
 | | File chính |
 |---|---|
 | **A** | `src/config.py`, `src/data.py`, `src/preprocessing.py`, `src/models/classifiers.py`, `src/explain.py`, `src/attacks.py`, `tests/test_preprocessing.py`, `tests/test_attacks.py`, script 01, 03, 05, notebook A01–A04 |
-| **B** | `src/splits.py`, `src/models/anomaly.py`, `src/models/hybrid.py`, `src/evaluate.py`, `src/conformal.py`, `src/shift.py`, `src/tracking.py`, `src/plots.py`, `tests/test_splits.py`, `tests/test_tracking.py`, script 02, 04, 06, notebook B01–B05 và C01 |
+| **B** | `src/splits.py`, `src/models/anomaly.py`, `src/models/hybrid.py`, `src/evaluate.py`, `src/conformal.py`, `src/shift.py`, `src/tracking.py`, `src/plots.py`, `tests/test_splits.py`, `tests/test_tracking.py`, `tests/test_evaluate.py`, script 02, 04, 06, notebook B01–B05 và C01 |
 | **Chung** | `README.md`, `configs/`, `Makefile`, `requirements.txt`, `pytest.ini`, `.gitignore` |
 
 Người không phụ trách muốn sửa một file thì tạo nhánh riêng và nhờ người phụ trách review.

@@ -102,7 +102,7 @@
 
 ## 2. Thành viên B
 
-**File phụ trách:** `src/splits.py`, `src/models/anomaly.py`, `src/models/hybrid.py`, `src/evaluate.py`, `src/conformal.py`, `src/shift.py`, `src/tracking.py`, `src/plots.py`, `tests/test_splits.py`, `tests/test_tracking.py`, `scripts/02`, `04`, `06`, notebook `B01`–`B05` và `C01`.
+**File phụ trách:** `src/splits.py`, `src/models/anomaly.py`, `src/models/hybrid.py`, `src/evaluate.py`, `src/conformal.py`, `src/shift.py`, `src/tracking.py`, `src/plots.py`, `tests/test_splits.py`, `tests/test_tracking.py`, `tests/test_evaluate.py`, `scripts/02`, `04`, `06`, notebook `B01`–`B05` và `C01`.
 
 - [x] **B1 · Tải, subsample và làm sạch NF-CSE-CIC-IDS2018-v2** · tuần 1 · 🔴 · R1 · A làm
   - [x] Bắt đầu tải ngay ngày đầu (file vài GB) vào `data/raw/` (CSV 3,2 GB, 18.893.708 flow)
@@ -114,10 +114,10 @@
   - [x] Notebook `B01_eda_cic2018`, cùng các mục như A3
   - [x] So sánh nhanh với UNSW
   - [x] Hình lưu ở `results/figures/b2_*.png`
-- [ ] **B3 · Hàm đánh giá chung** · tuần 1 · 🔴 · R3
-  - [ ] `src/evaluate.py`: macro-F1, precision/recall theo lớp, Detection Rate, FPR, PR-AUC, FPR tại Detection Rate 95%
-  - [ ] Nhãn `unknown` của hệ lai được tính là cảnh báo
-  - [ ] Giao cho A ở mốc tuần 1
+- [x] **B3 · Hàm đánh giá chung** · tuần 1 · 🔴 · R3 · A làm
+  - [x] `src/evaluate.py`: macro-F1, precision/recall theo lớp, Detection Rate, FPR, PR-AUC, FPR tại Detection Rate 95% (test trong `tests/test_evaluate.py`)
+  - [x] Nhãn `unknown` của hệ lai được tính là cảnh báo (vào DR/FPR, không tính là một lớp trong macro-F1)
+  - [x] Giao cho A ở mốc tuần 1
 - [ ] **B4 · Tạo cách chia S1–S4** · tuần 1–2 · 🔴 · R3
   - [ ] `splits.make_s1`, `make_s2`, `make_s3`, `make_s4`, `add_calibration`
   - [ ] Chốt các họ đủ lớn cho S3 sau EDA (`S3_FAMILIES` trong `scripts/02_make_splits.py`)
