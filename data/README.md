@@ -59,9 +59,54 @@ Tạo bằng `make splits`. Hai cột: `row_id` và `split` ∈ {`train`, `cal`,
 - `drop`: dòng bị loại, ví dụ bản trùng lặp.
 - S4 chỉ cần file của bộ dùng để train; tập test là toàn bộ bộ còn lại, trừ các dòng `drop` trong file S4 của bộ đó. Dùng `splits.load_scenario()` để lấy đúng train / cal / test cho mọi kịch bản.
 
+Cách chia (`src/splits.py`, seed 42):
+
+| Kịch bản | Cách chia |
+|---|---|
+| S1 | 70/30 phân tầng theo `label_family`, giữ nguyên bản trùng lặp |
+| S2 | khử trùng lặp, rồi 70/30 phân tầng theo `label_family` |
+| S3-<họ> | khử trùng lặp; toàn bộ họ bị giấu vào test; Benign chia 70/30 giống hệt S2; các họ tấn công khác vào train hết. Tập test chỉ gồm họ bị giấu và Benign (kế hoạch mục 4.2) |
+| S4 | khử trùng lặp, mọi dòng còn lại vào train |
+
+- Bản trùng lặp: hai flow giống hệt nhau ở mọi đặc trưng mô hình nhìn thấy và ở `label_family` (`splits.dedup_columns`). Mỗi nhóm giữ dòng đầu tiên. Khoá này khác cột `Attack` dùng ở bảng mục 2 nên tỉ lệ hơi khác: UNSW 63,87%, CIC-2018 42,95%.
+- Sau mọi cách chia: 20% Benign ở train chuyển sang `cal` (`splits.add_calibration`).
+- Mỗi lớp được chia bằng một luồng ngẫu nhiên riêng, nên Benign (train, cal, test) ở S2 và mọi S3-<họ> là đúng cùng các dòng: FPR của các kịch bản này so sánh trực tiếp được.
+
+Số dòng (`make splits` in ra bảng này):
+
+| Bộ | Kịch bản | train | cal | test | drop |
+|---|---|---|---|---|---|
+| UNSW | S1 | 1.351.862 | 321.331 | 717.082 | 0 |
+| UNSW | S2 | 489.581 | 114.972 | 259.094 | 1.526.628 |
+| UNSW | S4 | 699.401 | 164.246 | (863.647 dòng của CIC-2018) | 1.526.628 |
+| CIC-2018 | S1 | 583.292 | 116.708 | 300.000 | 0 |
+| CIC-2018 | S2 | 327.973 | 71.386 | 171.155 | 429.486 |
+| CIC-2018 | S4 | 468.534 | 101.980 | (570.514 dòng của UNSW) | 429.486 |
+
+Kiểm tra trên file thật: ở S2, S3, S4 không còn bản trùng và không dòng test nào trùng một dòng train/cal; ở S1, 67,35% dòng test của UNSW (45,62% của CIC-2018) có bản sao y hệt trong train/cal. Giữa hai bộ (S4) không có flow nào trùng cả đặc trưng lẫn `label_bin`.
+
+**Họ bị giấu ở S3** (`S3_FAMILIES` trong `scripts/02_make_splits.py`). Tiêu chí: còn ít nhất 1.000 flow sau khi khử trùng lặp, để Detection Rate trên họ đó có sai số chuẩn không quá khoảng 1,6 điểm phần trăm. Cột cuối: tỉ lệ flow của họ (khi bị giấu) có đặc trưng giống hệt một flow ở train/cal, tức là của một họ tấn công khác; Benign không trùng đặc trưng với flow tấn công nào. Những flow này vẫn bị bắt như một họ đã biết, nên Detection Rate trên họ có tỉ lệ này cao là con số lạc quan.
+
+| Bộ | Họ | Flow sau khử trùng lặp | Chọn | Giống hệt một flow train/cal |
+|---|---|---|---|---|
+| UNSW | exploit-web | 32.003 | ✓ | 3,6% |
+| UNSW | other | 4.264 | | 15,9% |
+| UNSW | dos | 3.848 | ✓ | 20,1% |
+| UNSW | recon | 1.517 | ✓ | 59,9% |
+| UNSW | bot-backdoor | 786 | quá ít | 69,5% |
+| CIC-2018 | dos | 48.690 | ✓ | 3,2% |
+| CIC-2018 | other (Infilteration) | 7.910 | ✓ | 0,0% |
+| CIC-2018 | exploit-web | 2.206 | | 71,7% (với dos) |
+| CIC-2018 | bruteforce | 1.689 | ✓ (SSH 1.675, FTP 14) | 0,0% |
+| CIC-2018 | bot-backdoor | 119 | quá ít | 0,0% |
+
+CIC-2018 thay `bot-backdoor` của bản nháp bằng `other`: lớn hơn `exploit-web` và không trùng đặc trưng với họ nào, còn `exploit-web` phần lớn trông y hệt DDoS-HOIC nên giấu đi vẫn không phải zero-day thật.
+
 ## 4. Chia sẻ qua Kaggle
 
 1. Tạo một Kaggle Dataset riêng tư chứa hai thư mục `processed/` và `splits/`, thêm người kia làm cộng tác viên. Mỗi lần dữ liệu thay đổi thì tải lên phiên bản mới.
+   - Tải lên dạng zip có sẵn thư mục ở gốc, Kaggle tự giải nén và giữ nguyên thư mục. Tải từng file lẻ thì file nằm thẳng ở gốc dataset, sai đường dẫn.
+   - Tạo zip: `python -m zipfile -c data/kaggle_splits.zip data/splits` (tương tự với `data/processed`).
 2. Trong notebook Kaggle, gắn dataset rồi đặt biến môi trường **trước khi** import `src`:
 
 ```python

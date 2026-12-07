@@ -10,11 +10,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import config, data, splits  # noqa: E402
 
-# Các họ đủ lớn để làm zero-day ở S3. BẢN NHÁP: chốt sau khi xem EDA (A3, B2).
+# Các họ làm zero-day ở S3 (B4, chốt sau EDA A3, B2; số liệu ở data/README.md mục 3).
+# Tiêu chí: sau khi khử trùng lặp, họ bị giấu còn ít nhất MIN_S3_FLOWS flow, để Detection Rate trên họ đó
+# có sai số chuẩn không quá khoảng 1,6 điểm phần trăm.
+# CIC-2018: bỏ bot-backdoor của bản nháp (chỉ còn 119 flow phân biệt), thay bằng other (Infilteration,
+# 7.910 flow). Không chọn exploit-web (2.206 flow) vì 72% số flow của họ này có đặc trưng giống hệt một flow
+# dos: giấu đi thì vẫn bị bắt như dos, không còn là zero-day thật.
 S3_FAMILIES = {
     "unsw": ["dos", "exploit-web", "recon"],
-    "cic2018": ["dos", "bruteforce", "bot-backdoor"],
+    "cic2018": ["dos", "bruteforce", "other"],
 }
+MIN_S3_FLOWS = 1_000
 
 
 def make_all(dataset: str) -> None:
@@ -28,8 +34,14 @@ def make_all(dataset: str) -> None:
     for scenario, split in plans.items():
         split = splits.add_calibration(split, df)
         path = splits.save_split(split, df, dataset, scenario)
-        counts = split.value_counts().to_dict()
-        print(f"{dataset} {scenario}: {counts} → {path.name}")
+        counts = split.value_counts()
+        summary = " · ".join(f"{name} {counts.get(name, 0):,}" for name in config.SPLIT_VALUES)
+        print(f"{dataset} {scenario}: {summary} → {path.name}")
+        if scenario.startswith("S3-"):
+            family = scenario.removeprefix("S3-")
+            n_held = int(((split == "test") & (df[config.LABEL_FAMILY] == family)).sum())
+            note = "" if n_held >= MIN_S3_FLOWS else f"  CẢNH BÁO: ít hơn {MIN_S3_FLOWS:,} flow"
+            print(f"    họ bị giấu {family}: {n_held:,} flow ở test{note}")
 
 
 def main() -> None:

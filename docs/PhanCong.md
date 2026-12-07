@@ -118,12 +118,12 @@
   - [x] `src/evaluate.py`: macro-F1, precision/recall theo lớp, Detection Rate, FPR, PR-AUC, FPR tại Detection Rate 95% (test trong `tests/test_evaluate.py`)
   - [x] Nhãn `unknown` của hệ lai được tính là cảnh báo (vào DR/FPR, không tính là một lớp trong macro-F1)
   - [x] Giao cho A ở mốc tuần 1
-- [ ] **B4 · Tạo cách chia S1–S4** · tuần 1–2 · 🔴 · R3
-  - [ ] `splits.make_s1`, `make_s2`, `make_s3`, `make_s4`, `add_calibration`
-  - [ ] Chốt các họ đủ lớn cho S3 sau EDA (`S3_FAMILIES` trong `scripts/02_make_splits.py`)
-  - [ ] `make splits` tạo `data/splits/{bộ}_{kịch bản}.parquet`; S4 cả hai hướng
-  - [ ] Test trong `tests/test_splits.py` chạy qua (không còn bị bỏ qua)
-  - [ ] Giao file chia S1, S2 cho A ở mốc tuần 1
+- [x] **B4 · Tạo cách chia S1–S4** · tuần 1–2 · 🔴 · R3 · A làm
+  - [x] `splits.make_s1`, `make_s2`, `make_s3`, `make_s4`, `add_calibration` (khử trùng lặp theo đặc trưng + `label_family`: `splits.dedup_columns`)
+  - [x] Chốt các họ đủ lớn cho S3 sau EDA (`S3_FAMILIES` trong `scripts/02_make_splits.py`): UNSW dos, exploit-web, recon; CIC-2018 dos, bruteforce, other (thay bot-backdoor chỉ còn 119 flow sau khử trùng lặp; lý do và số liệu ở `data/README.md` mục 3)
+  - [x] `make splits` tạo `data/splits/{bộ}_{kịch bản}.parquet`; S4 cả hai hướng (12 file)
+  - [x] Test trong `tests/test_splits.py` chạy qua (không còn bị bỏ qua)
+  - [x] Giao file chia S1, S2 cho A ở mốc tuần 1 (nén sẵn `data/kaggle_splits.zip` để tải lên Kaggle)
 - [ ] **B5 · Bộ phát hiện bất thường** · tuần 2 · 🔴 · R2
   - [ ] `anomaly.make_detector`: Isolation Forest, One-Class SVM, LOF, K-Means (`KMeansDetector`)
   - [ ] `anomaly.anomaly_score`: điểm càng cao càng bất thường
