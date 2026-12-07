@@ -110,10 +110,10 @@
   - [x] `data.subsample_stratified`: khoảng 1 triệu flow, giữ toàn bộ lớp hiếm (loại tấn công nào có không quá 10.000 flow được giữ hết)
   - [x] Ghi tỉ lệ trùng lặp (CIC-2018: 52,16% trên file gốc, 42,91% trên mẫu 1 triệu flow)
   - [x] `data/processed/cic2018.parquet` đúng schema chung; giao cho A ở mốc tuần 2
-- [ ] **B2 · EDA bộ CIC-2018** · tuần 1 · 🔴 · R1
-  - [ ] Notebook `B01_eda_cic2018`, cùng các mục như A3
-  - [ ] So sánh nhanh với UNSW
-  - [ ] Hình lưu ở `results/figures/b2_*.png`
+- [x] **B2 · EDA bộ CIC-2018** · tuần 1 · 🔴 · R1 · A làm
+  - [x] Notebook `B01_eda_cic2018`, cùng các mục như A3
+  - [x] So sánh nhanh với UNSW
+  - [x] Hình lưu ở `results/figures/b2_*.png`
 - [ ] **B3 · Hàm đánh giá chung** · tuần 1 · 🔴 · R3
   - [ ] `src/evaluate.py`: macro-F1, precision/recall theo lớp, Detection Rate, FPR, PR-AUC, FPR tại Detection Rate 95%
   - [ ] Nhãn `unknown` của hệ lai được tính là cảnh báo
