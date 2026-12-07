@@ -45,13 +45,13 @@
   - [x] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu (UNSW: khớp 10/10 tên; CIC-2018: khớp 15/15 tên)
   - [x] `data.map_labels`: thêm `label_bin`, `label_family`; báo lỗi khi gặp nhãn lạ
   - [ ] Chốt cùng B ở buổi họp cuối tuần 1 (C1)
-- [ ] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
-  - [ ] `preprocessing.feature_columns`: bỏ cột nhãn, IP, cổng nguồn; bỏ được từng nhóm shortcut
-  - [ ] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO`
-  - [ ] Tuỳ chọn chọn đặc trưng (MI, RF) và PCA
-  - [ ] Mọi bước nằm trong Pipeline, chỉ fit trên train
-  - [ ] Test trong `tests/test_preprocessing.py` chạy qua (không còn bị bỏ qua)
-  - [ ] Giao cho B ở mốc tuần 1 để làm B5
+- [x] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
+  - [x] `preprocessing.feature_columns`: bỏ cột nhãn, IP, cổng nguồn; bỏ được từng nhóm shortcut (thêm nhóm `duration` cho lỗi tràn số ở `FLOW_DURATION_MILLISECONDS`)
+  - [x] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO` (giá trị dưới 0,01% số dòng train; cột mã như cổng, TTL, cờ TCP khai báo ở `features.yaml → codes`, không lấy log1p)
+  - [x] Tuỳ chọn chọn đặc trưng (MI, RF) và PCA
+  - [x] Mọi bước nằm trong Pipeline, chỉ fit trên train
+  - [x] Test trong `tests/test_preprocessing.py` chạy qua (không còn bị bỏ qua)
+  - [x] Giao cho B ở mốc tuần 1 để làm B5: dùng `build_preprocessor(kind="distance")`, không dùng `select_k` (bộ phát hiện bất thường fit không có nhãn)
 - [ ] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
   - [ ] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM
   - [ ] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95%
