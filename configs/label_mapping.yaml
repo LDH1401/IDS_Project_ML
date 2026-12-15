@@ -1,9 +1,9 @@
 # Ánh xạ tên tấn công gốc (cột Attack) → họ tấn công chung (cột label_family).
-# BẢN NHÁP (A4), chốt cùng B ở nhiệm vụ C1.
+# Đã chốt ở C1 ngày 15/12/2026 (A4). Đã đối chiếu với dữ liệu NetFlow v2: UNSW đủ 10/10 tên, CIC-2018 đủ 15/15 tên.
 #
-# Sau khi tải dữ liệu, chạy df["Attack"].value_counts() và đối chiếu với file này:
-# MỌI giá trị trong cột Attack phải có mặt bên dưới; data.map_labels() phải báo lỗi nếu gặp nhãn lạ.
-# Tên nhãn dưới đây lấy theo bộ dữ liệu gốc, cần kiểm tra lại với bản NetFlow v2 đã tải.
+# MỌI giá trị trong cột Attack phải có mặt bên dưới; data.map_labels() báo lỗi nếu gặp nhãn lạ.
+# label_family nằm trong khoá khử trùng lặp và quyết định họ bị giấu ở S3: sửa file này thì phải chạy lại
+# make data, make splits và notebook EDA (A01, B01), rồi cập nhật Bảng 2.3, 2.4, 2.6, 3.4, 3.5 trong báo cáo.
 
 families:                     # slug dùng trong cột label_family và tên kịch bản S3-<họ>
   benign: Traffic bình thường
@@ -22,12 +22,12 @@ unsw:
   "DoS": dos
   "Exploits": exploit-web
   "Shellcode": exploit-web
-  "Fuzzers": exploit-web
+  "Fuzzers": exploit-web          # gửi dữ liệu dị dạng để tìm lỗi khai thác được
   "Backdoor": bot-backdoor
-  "Worms": bot-backdoor
+  "Worms": bot-backdoor          # mã độc tự lây lan, cùng nhóm mã độc với backdoor
   "Reconnaissance": recon
-  "Analysis": recon
-  "Generic": other
+  "Analysis": recon              # quét cổng, dò thông tin
+  "Generic": other               # tấn công vào thuật toán mã hoá khối, không khớp họ nào
 
 cic2018:
   "Benign": benign
@@ -38,10 +38,10 @@ cic2018:
   "DDoS attacks-LOIC-HTTP": dos
   "DDOS attack-LOIC-UDP": dos
   "DDOS attack-HOIC": dos
-  "Brute Force -Web": exploit-web
+  "Brute Force -Web": exploit-web   # dò mật khẩu qua form web: tấn công ứng dụng web, như CIC xếp
   "Brute Force -XSS": exploit-web
   "SQL Injection": exploit-web
   "Bot": bot-backdoor
   "FTP-BruteForce": bruteforce
   "SSH-Bruteforce": bruteforce
-  "Infilteration": other        # viết đúng như trong dữ liệu gốc
+  "Infilteration": other        # viết đúng như trong dữ liệu gốc; xâm nhập từ máy bên trong, không khớp họ nào
