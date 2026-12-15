@@ -112,6 +112,30 @@ def subsample_stratified(lf: pl.LazyFrame, n_total: int, by: str = config.ATTACK
     return df
 
 
+def sample_stratified(df: pd.DataFrame, n_total: int, by: str = config.LABEL_FAMILY,
+                      seed: int = config.RANDOM_STATE, min_per_class: int = MIN_PER_CLASS) -> pd.DataFrame:
+    """Lấy mẫu phân tầng đúng n_total dòng của một DataFrame đã nạp vào RAM.  (A6)
+
+    Cùng quy tắc chia số dòng với subsample_stratified (_quotas): lớp có không quá min_per_class dòng giữ
+    hết, lớp lớn hơn được ít nhất min_per_class dòng, phần còn lại chia theo tỉ lệ. Dùng để lấy tập train
+    con cho SVM, KNN (scripts/03_run_classifiers.py). Giữ nguyên index và thứ tự dòng; nếu n_total không
+    nhỏ hơn số dòng thì trả về toàn bộ.
+    """
+    if n_total <= 0:
+        raise ValueError(f"n_total phải dương, nhận được {n_total}")
+    if df[by].isna().any():
+        raise ValueError(f"Cột {by!r} có giá trị trống")
+    labels = df[by].to_numpy()
+    counts = df[by].value_counts().to_dict()
+    quotas = _quotas(counts, n_total, min_per_class)
+    rng = np.random.default_rng(seed)
+    keep = []
+    for name in sorted(counts, key=_class_order):                 # thứ tự cố định để kết quả lặp lại được
+        idx, q = np.flatnonzero(labels == name), quotas[name]
+        keep.append(idx if q >= len(idx) else rng.choice(idx, size=q, replace=False))
+    return df.iloc[np.sort(np.concatenate(keep))]
+
+
 def _class_order(name) -> tuple:
     return (name is None, str(name))
 

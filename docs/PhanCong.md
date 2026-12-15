@@ -47,18 +47,18 @@
   - [x] Chốt cùng B ở buổi họp cuối tuần 1 (C1) · 15/12: giữ nguyên bản nháp (đã khớp dữ liệu và các họ S3), ghi lý do các ánh xạ khó vào file
 - [x] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
   - [x] `preprocessing.feature_columns`: bỏ cột nhãn, IP, cổng nguồn; bỏ được từng nhóm shortcut (thêm nhóm `duration` cho lỗi tràn số ở `FLOW_DURATION_MILLISECONDS`)
-  - [x] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO` (giá trị dưới 0,01% số dòng train; cột mã như cổng, TTL, cờ TCP khai báo ở `features.yaml → codes`, không lấy log1p)
+  - [x] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO` (giá trị dưới 0,01% số dòng train; cột mã như cổng, TTL, cờ TCP khai báo ở `features.yaml → codes`, không lấy log1p) · sửa khi chạy A6: `kind="tree"` chặn trên cột độ lớn ở giới hạn float32 (59 dòng `SRC_TO_DST_SECOND_BYTES` của CIC-2018 lớn tới 6,6e304 làm cây báo lỗi)
   - [x] Tuỳ chọn chọn đặc trưng (MI, RF) và PCA
   - [x] Mọi bước nằm trong Pipeline, chỉ fit trên train
   - [x] Test trong `tests/test_preprocessing.py` chạy qua (không còn bị bỏ qua)
   - [x] Giao cho B ở mốc tuần 1 để làm B5: dùng `build_preprocessor(kind="distance")`, không dùng `select_k` (bộ phát hiện bất thường fit không có nhãn)
-- [ ] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
-  - [ ] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM
-  - [ ] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95%
-  - [ ] SVM, KNN: đổi lấy mẫu train ngẫu nhiên sang phân tầng (TODO trong `scripts/03_run_classifiers.py`)
-  - [ ] `make classify`: dự đoán lưu vào `results/preds/`, nhật ký vào `results/logs/experiments_A.csv`
-  - [ ] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp)
-  - [ ] Giao code cho B ở mốc tuần 2 để chạy S3, S4 và hệ lai
+- [x] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
+  - [x] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM (chọn XGBoost; SVM là Nyström + LinearSVC; mặc định `class_weight="balanced"`, NB và XGBoost nhận trọng số tương đương qua `LabelEncodedClassifier`; Pipeline của imblearn để A7 chèn bước lấy mẫu)
+  - [x] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95% (1 − P(Benign); SVM dùng `decision_function`). `predict_with_score` dự đoán theo khúc 100.000 dòng
+  - [x] SVM, KNN: đổi lấy mẫu train ngẫu nhiên sang phân tầng (TODO trong `scripts/03_run_classifiers.py`) · `data.sample_stratified`: họ có không quá 1.000 dòng giữ hết, họ lớn hơn được ít nhất 1.000 dòng
+  - [x] `make classify`: dự đoán lưu vào `results/preds/`, nhật ký vào `results/logs/experiments_A.csv` · chạy riêng kịch bản: `make classify SCENARIOS="S1 S2"` (28 lượt, 48 phút trên máy 4 nhân)
+  - [x] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp) · tốt nhất ở S2: UNSW là XGBoost (macro-F1 0,594); CIC-2018 là KNN (0,758). Trọng số `balanced` làm FPR ở CIC-2018 tăng vọt (XGBoost 11,5%, báo nhầm Benign DNS thành Infilteration): chuyển cho A7
+  - [x] Giao code cho B ở mốc tuần 2 để chạy S3, S4 và hệ lai: `make classify SCENARIOS="S3 S4"` (`S3` là mọi `S3-<họ>`); hệ lai đọc `results/preds/{bộ}_{kịch bản}_xgb.parquet`
 - [ ] **A7 · Xử lý mất cân bằng** · tuần 2 · 🔴 · R2
   - [ ] So sánh `class_weight`, undersample Benign, SMOTE (đặt trong Pipeline của imblearn)
   - [ ] Bảng kết quả trong `A02_classifiers_s1_s2`
