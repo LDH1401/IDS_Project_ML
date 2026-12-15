@@ -31,8 +31,8 @@
 - [x] **A2 · Tải và làm sạch NF-UNSW-NB15-v2** · tuần 1 · 🔴 · R1
   - [x] Tải `NF-UNSW-NB15-v2.csv` vào `data/raw/` (đúng bản NetFlow v2: 45 cột, có `Label` và `Attack`)
   - [x] `data.scan_raw`: đọc lười bằng Polars
-  - [x] `data.clean`: bỏ IP và cổng nguồn, xử lý ±inf/NaN, ghi rõ cách xử lý
-  - [x] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp (UNSW: 63,83%)
+  - [x] `data.clean`: bỏ IP, cổng nguồn và `DNS_QUERY_ID`, xử lý ±inf/NaN, ghi rõ cách xử lý
+  - [x] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp (UNSW: 69,38%)
   - [x] `make data` tạo `data/processed/unsw.parquet` đúng schema chung (giữ toàn bộ 2.390.275 flow, không lấy mẫu)
 - [x] **A3 · EDA bộ UNSW** · tuần 1 · 🔴 · R1
   - [x] Notebook `A01_eda_unsw`: phân phối lớp
@@ -108,7 +108,7 @@
   - [x] Bắt đầu tải ngay ngày đầu (file vài GB) vào `data/raw/` (CSV 3,2 GB, 18.893.708 flow)
   - [x] Đọc bằng `data.scan_raw` (dùng chung với A2), không dùng `pd.read_csv` cho cả file
   - [x] `data.subsample_stratified`: khoảng 1 triệu flow, giữ toàn bộ lớp hiếm (loại tấn công nào có không quá 10.000 flow được giữ hết)
-  - [x] Ghi tỉ lệ trùng lặp (CIC-2018: 52,16% trên file gốc, 42,91% trên mẫu 1 triệu flow)
+  - [x] Ghi tỉ lệ trùng lặp (CIC-2018: 89,23% trên file gốc, 77,44% trên mẫu 1 triệu flow)
   - [x] `data/processed/cic2018.parquet` đúng schema chung; giao cho A ở mốc tuần 2
 - [x] **B2 · EDA bộ CIC-2018** · tuần 1 · 🔴 · R1 · A làm
   - [x] Notebook `B01_eda_cic2018`, cùng các mục như A3
@@ -180,7 +180,7 @@
 
 - [ ] **C1 · Chốt giao diện chung và bảng ánh xạ nhãn** · tuần 1 · 🔴 · R1
   - [x] Quy ước tên file và schema dữ liệu đã ghi trong `README.md` và `data/README.md`
-  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` (hiện còn là bản nháp)
+  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` (hiện còn là bản nháp) · 15/12: đã chốt chuyển `DNS_QUERY_ID` sang `drop` (mã ngẫu nhiên làm khử trùng lặp bỏ sót bản trùng), chạy lại `make data`, `make splits`, notebook A01, B01
 - [ ] **C2 · Viết lý do chọn hai bộ dữ liệu** · tuần 2 · 🔴 · R1
   - [ ] Khoảng 0,5 trang trong chương Dữ liệu
 - [ ] **C3 · (Tuỳ chọn) Tấn công thích ứng nhắm cả hệ lai (mức 3)** · tuần 5 · 🟢 · R4

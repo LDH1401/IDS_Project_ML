@@ -166,8 +166,8 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Làm sạch dữ liệu.  (A2)
 
     Các bước (ghi vào báo cáo, mục làm sạch dữ liệu):
-    1. Bỏ các cột trong configs/features.yaml → drop: IP nguồn, IP đích (định danh máy, gây rò rỉ)
-       và cổng nguồn (gần như ngẫu nhiên).
+    1. Bỏ các cột trong configs/features.yaml → drop: IP nguồn, IP đích (định danh máy, gây rò rỉ),
+       cổng nguồn và mã truy vấn DNS (giá trị ngẫu nhiên của từng kết nối, từng truy vấn).
     2. Bỏ các dòng thiếu nhãn (Label hoặc Attack rỗng): không dùng được để train hay đánh giá.
     3. Ở các cột đặc trưng số: đổi ±inf thành NaN, rồi điền 0 cho mọi NaN. Không bỏ dòng, để tỉ lệ
        các lớp không bị lệch nếu các giá trị lỗi tập trung ở một loại tấn công (±inf thường sinh ra khi
@@ -181,7 +181,7 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         n_dropped_no_label        số dòng bị bỏ vì thiếu nhãn
         n_inf, n_nan              số giá trị ±inf và NaN ban đầu ở các cột đặc trưng (NaN không tính inf)
         inf_by_col, nan_by_col    chi tiết theo cột, chỉ liệt kê cột có giá trị lỗi
-        duplicate_ratio           tỉ lệ bản trùng lặp, tính sau khi đã bỏ cột IP và cổng nguồn
+        duplicate_ratio           tỉ lệ bản trùng lặp, tính sau khi đã bỏ các cột trong drop
     """
     drop_cols = config.load_yaml("features")["drop"]
     n_raw = len(df)
