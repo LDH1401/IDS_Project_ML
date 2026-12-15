@@ -6,14 +6,20 @@ drop: [IPV4_SRC_ADDR, IPV4_DST_ADDR, L4_SRC_PORT]
 # Cột nhãn trong dữ liệu gốc
 labels: [Label, Attack]
 
-# Cột phân loại: PROTOCOL one-hot; L7_PROTO lấy phần nguyên, gom giá trị hiếm (A5)
+# Cột phân loại: lấy phần nguyên (L7_PROTO 7.178 → 7), one-hot, gộp giá trị hiếm (A5)
 categorical: [PROTOCOL, L7_PROTO]
+
+# Cột số mang ý nghĩa mã, không phải độ lớn: không lấy log1p, chỉ chuẩn hoá (A5).
+# Mọi cột số còn lại (byte, gói, thời gian, tốc độ, độ dài gói, cửa sổ TCP) là độ lớn: log1p rồi chuẩn hoá.
+codes: [L4_DST_PORT, MIN_TTL, MAX_TTL, TCP_FLAGS, CLIENT_TCP_FLAGS, SERVER_TCP_FLAGS,
+        ICMP_TYPE, ICMP_IPV4_TYPE, DNS_QUERY_ID, DNS_QUERY_TYPE, FTP_COMMAND_RET_CODE]
 
 # Nhóm nghi là "lối tắt" do môi trường giả lập; bỏ từng nhóm trong thí nghiệm A10
 shortcut_candidates:
   ttl: [MIN_TTL, MAX_TTL]
   port: [L4_DST_PORT]
   l7: [L7_PROTO]
+  duration: [FLOW_DURATION_MILLISECONDS]   # lỗi tràn số, tỉ lệ khác nhau giữa các lớp (báo cáo mục 2.5.2)
 
 # Kẻ tấn công chỉ được TĂNG các cột này (A12). increase_int: kết quả phải là số nguyên.
 attacker_controllable:

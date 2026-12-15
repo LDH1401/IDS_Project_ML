@@ -1,11 +1,14 @@
 """Kiểm tra làm sạch, lấy mẫu, ánh xạ nhãn và tiền xử lý (A2, A4, A5, B1)."""
+import pickle
+
 import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
 from helpers import make_flows, needs_impl
+from sklearn.base import clone
 
-from src import config, data, preprocessing
+from src import config, data, preprocessing, splits
 
 LEAKY = ["IPV4_SRC_ADDR", "IPV4_DST_ADDR", "L4_SRC_PORT"]
 
@@ -180,3 +183,113 @@ def test_preprocessor_tra_ve_khi_chua_fit():
     for kind in ("tree", "distance"):
         with pytest.raises(NotFittedError):
             check_is_fitted(preprocessing.build_preprocessor(kind=kind))
+
+
+def _xy(n: int = 600, seed: int = 0):
+    """Đặc trưng và nhãn họ của dữ liệu giả, không có bản trùng."""
+    df = make_flows(n, seed=seed, n_duplicates=0)
+    return df[preprocessing.feature_columns(df)], df[config.LABEL_FAMILY]
+
+
+def test_feature_columns_bo_dung_tung_nhom_shortcut():
+    df = make_flows(50)
+    full = preprocessing.feature_columns(df)
+    for group, cols in config.load_yaml("features")["shortcut_candidates"].items():
+        assert preprocessing.feature_columns(df, exclude_groups=(group,)) == [c for c in full if c not in cols], group
+    with pytest.raises(ValueError, match="khong-co"):
+        preprocessing.feature_columns(df, exclude_groups=("ttl", "khong-co"))
+
+
+def test_feature_columns_trung_khoa_khu_trung_lap():
+    """File chia khử trùng lặp theo đúng các cột mô hình nhìn thấy, cộng label_family (splits.dedup_columns)."""
+    df = make_flows(50)
+    assert preprocessing.feature_columns(df) + [config.LABEL_FAMILY] == splits.dedup_columns(df)
+
+
+def test_feature_columns_bao_loi_cot_khong_phai_so():
+    with pytest.raises(ValueError, match="GHI_CHU"):
+        preprocessing.feature_columns(make_flows(20).assign(GHI_CHU="x"))
+
+
+def test_preprocessor_tree_giu_nguyen_cot_so_one_hot_cot_phan_loai():
+    X, y = _xy()
+    out = preprocessing.build_preprocessor("tree").fit_transform(X, y)
+    assert isinstance(out, pd.DataFrame) and out.index.equals(X.index)
+    numeric = [c for c in X.columns if c not in ("PROTOCOL", "L7_PROTO")]
+    pd.testing.assert_frame_equal(out[numeric], X[numeric], check_dtype=False)
+    onehot = ["PROTOCOL_6", "PROTOCOL_17", "L7_PROTO_5", "L7_PROTO_7", "L7_PROTO_91"]
+    assert sorted(set(out.columns) - set(numeric)) == sorted(onehot)
+    assert (out[onehot].sum(axis=1) == 2).all()            # mỗi cột phân loại bật đúng một cột one-hot
+
+
+def test_preprocessor_distance_log1p_chuan_hoa_theo_train():
+    X, y = _xy(600, seed=0)
+    X_test, _ = _xy(300, seed=1)
+    out = preprocessing.build_preprocessor("distance").fit(X, y).transform(X_test)
+
+    def scaled(test_col, train_col):                       # trung bình, độ lệch chuẩn lấy từ train
+        return (test_col - train_col.mean()) / train_col.std(ddof=0)
+
+    np.testing.assert_allclose(out["IN_BYTES"], scaled(np.log1p(X_test["IN_BYTES"]), np.log1p(X["IN_BYTES"])))
+    np.testing.assert_allclose(out["MIN_TTL"], scaled(X_test["MIN_TTL"], X["MIN_TTL"]))     # cột mã: không log1p
+    onehot = out.filter(regex="^(PROTOCOL|L7_PROTO)_")
+    assert onehot.shape[1] == 5 and set(np.unique(onehot)) == {0.0, 1.0}                    # one-hot: không chuẩn hoá
+
+
+def test_preprocessor_l7_lay_phan_nguyen_gop_gia_tri_hiem_va_gia_tri_moi(monkeypatch):
+    monkeypatch.setattr(preprocessing, "RARE_MIN_FREQUENCY", 0.01)       # 600 dòng: dưới 6 dòng là hiếm
+    X, y = _xy()
+    X.loc[X.index[:100], "L7_PROTO"] = 7.178                              # HTTP.Amazon: phần nguyên 7 là HTTP
+    X.loc[X.index[:3], "L7_PROTO"] = 222.0                                 # chỉ 3 dòng: giá trị hiếm
+    pre = preprocessing.build_preprocessor("distance").fit(X, y)
+    l7 = [c for c in pre.get_feature_names_out() if c.startswith("L7_PROTO_")]
+    assert l7 == ["L7_PROTO_5", "L7_PROTO_7", "L7_PROTO_91", "L7_PROTO_infrequent_sklearn"]
+
+    new = X.iloc[:3].copy()
+    new["L7_PROTO"] = [7.5, 222.0, 999.0]                                  # 999: chưa gặp lúc train
+    assert pre.transform(new)[l7].to_numpy().tolist() == [[0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 0, 1]]
+
+
+@pytest.mark.parametrize("select_by", preprocessing.SELECT_METHODS)
+def test_preprocessor_chon_dung_dac_trung_co_ich(select_by, monkeypatch):
+    monkeypatch.setattr(preprocessing, "SELECT_MAX_ROWS", 300)           # điểm tính trên mẫu con 300 dòng
+    X, y = _xy()
+    X["IN_BYTES"] = np.where(y == config.BENIGN, 100, 5000)               # cột duy nhất liên quan tới nhãn
+    out = preprocessing.build_preprocessor("tree", select_k=3, select_by=select_by).fit_transform(X, y)
+    assert out.shape == (len(X), 3) and "IN_BYTES" in out.columns
+
+
+def test_preprocessor_select_k_can_nhan_pca_thi_khong():
+    X, y = _xy()
+    with pytest.raises(ValueError, match="nhãn"):
+        preprocessing.build_preprocessor("distance", select_k=5).fit(X)   # fit không nhãn như bộ phát hiện bất thường
+    assert preprocessing.build_preprocessor("distance", pca_components=3).fit_transform(X).shape == (len(X), 3)
+    out = preprocessing.build_preprocessor("distance", select_k=8, pca_components=2).fit_transform(X, y)
+    assert list(out.columns) == ["pca0", "pca1"]
+
+
+@pytest.mark.parametrize("kwargs", [{"kind": "cay"}, {"select_by": "chi2"}, {"select_k": 0},
+                                    {"kind": "tree", "pca_components": 2}])
+def test_preprocessor_bao_loi_tham_so_sai(kwargs):
+    with pytest.raises(ValueError):
+        preprocessing.build_preprocessor(**kwargs)
+
+
+def test_preprocessor_bao_loi_gia_tri_am():
+    X, y = _xy()
+    X.loc[X.index[0], "IN_BYTES"] = -5
+    with pytest.raises(ValueError, match="âm"):
+        preprocessing.build_preprocessor("distance").fit(X, y)
+
+
+def test_preprocessor_clone_pickle_va_bo_qua_cot_nhan():
+    df = make_flows(600, n_duplicates=0)
+    X, y = df[preprocessing.feature_columns(df)], df[config.LABEL_FAMILY]
+    pre = clone(preprocessing.build_preprocessor("distance", select_k=10, pca_components=3)).fit(X, y)
+    pd.testing.assert_frame_equal(pickle.loads(pickle.dumps(pre)).transform(X), pre.transform(X))
+
+    # Đưa nhầm cả bảng (còn nhãn, IP, Attack) vào: nhãn và định danh không bao giờ thành đặc trưng
+    names = preprocessing.build_preprocessor("tree").fit(X, y).get_feature_names_out()
+    assert list(preprocessing.build_preprocessor("tree").fit(df, y).get_feature_names_out()) == list(names)
+    with pytest.raises(TypeError, match="DataFrame"):
+        preprocessing.build_preprocessor("tree").fit(X.to_numpy(), y)
