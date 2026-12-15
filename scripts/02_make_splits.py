@@ -14,8 +14,9 @@ from src import config, data, splits  # noqa: E402
 # Tiêu chí: sau khi khử trùng lặp, họ bị giấu còn ít nhất MIN_S3_FLOWS flow, để Detection Rate trên họ đó
 # có sai số chuẩn không quá khoảng 1,6 điểm phần trăm.
 # CIC-2018: bỏ bot-backdoor của bản nháp (chỉ còn 119 flow phân biệt), thay bằng other (Infilteration,
-# 7.910 flow). Không chọn exploit-web (2.206 flow) vì 72% số flow của họ này có đặc trưng giống hệt một flow
-# dos: giấu đi thì vẫn bị bắt như dos, không còn là zero-day thật.
+# 4.644 flow). Không chọn exploit-web (2.206 flow) vì 72% số flow của họ này có đặc trưng giống hệt một flow
+# dos: giấu đi thì vẫn bị bắt như dos, không còn là zero-day thật. Lưu ý: 34% flow Infilteration giống hệt
+# một flow Benign ở train/cal, không mô hình nào phát hiện được, nên Detection Rate trên họ này tối đa ~66%.
 S3_FAMILIES = {
     "unsw": ["dos", "exploit-web", "recon"],
     "cic2018": ["dos", "bruteforce", "other"],
