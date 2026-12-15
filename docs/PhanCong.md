@@ -40,11 +40,11 @@
   - [x] Tương quan giữa các đặc trưng
   - [x] PCA 2 chiều
   - [x] Hình lưu ở `results/figures/a3_*.png`
-- [ ] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
+- [x] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
   - [x] Bản nháp `configs/label_mapping.yaml`
   - [x] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu (UNSW: khớp 10/10 tên; CIC-2018: khớp 15/15 tên)
   - [x] `data.map_labels`: thêm `label_bin`, `label_family`; báo lỗi khi gặp nhãn lạ
-  - [ ] Chốt cùng B ở buổi họp cuối tuần 1 (C1)
+  - [x] Chốt cùng B ở buổi họp cuối tuần 1 (C1) · 15/12: giữ nguyên bản nháp (đã khớp dữ liệu và các họ S3), ghi lý do các ánh xạ khó vào file
 - [x] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
   - [x] `preprocessing.feature_columns`: bỏ cột nhãn, IP, cổng nguồn; bỏ được từng nhóm shortcut (thêm nhóm `duration` cho lỗi tràn số ở `FLOW_DURATION_MILLISECONDS`)
   - [x] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO` (giá trị dưới 0,01% số dòng train; cột mã như cổng, TTL, cờ TCP khai báo ở `features.yaml → codes`, không lấy log1p)
@@ -180,7 +180,7 @@
 
 - [ ] **C1 · Chốt giao diện chung và bảng ánh xạ nhãn** · tuần 1 · 🔴 · R1
   - [x] Quy ước tên file và schema dữ liệu đã ghi trong `README.md` và `data/README.md`
-  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` (hiện còn là bản nháp) · 15/12: đã chốt chuyển `DNS_QUERY_ID` sang `drop` (mã ngẫu nhiên làm khử trùng lặp bỏ sót bản trùng), chạy lại `make data`, `make splits`, notebook A01, B01
+  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` · 15/12: đã chốt `label_mapping.yaml` (A4); `features.yaml` còn phần của A12 (`attacker_controllable`, `derived`) chờ kiểm tra định nghĩa cột dẫn xuất · đã chốt chuyển `DNS_QUERY_ID` sang `drop` (mã ngẫu nhiên làm khử trùng lặp bỏ sót bản trùng), chạy lại `make data`, `make splits`, notebook A01, B01
 - [ ] **C2 · Viết lý do chọn hai bộ dữ liệu** · tuần 2 · 🔴 · R1
   - [ ] Khoảng 0,5 trang trong chương Dữ liệu
 - [ ] **C3 · (Tuỳ chọn) Tấn công thích ứng nhắm cả hệ lai (mức 3)** · tuần 5 · 🟢 · R4
