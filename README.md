@@ -62,6 +62,8 @@ make report     # bước 6: bảng và hình chính                (B15)
 make all        # chạy lại toàn bộ, từ bước 1 đến bước 6     (C6)
 ```
 
+Bước 3 chạy được riêng một số kịch bản: `make classify SCENARIOS="S1 S2"` (A6), `make classify SCENARIOS="S3 S4"` (B8; `S3` là mọi `S3-<họ>`).
+
 ## Quy ước đặt tên
 
 Trong mỗi phần của tên file chỉ dùng chữ, số và dấu gạch ngang. Dấu gạch dưới chỉ dùng để ngăn cách các phần.

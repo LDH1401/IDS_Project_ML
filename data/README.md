@@ -50,6 +50,7 @@ Cách làm sạch (`data.clean`, dùng chung cho cả hai bộ):
 - Bỏ cột IP nguồn, IP đích, cổng nguồn và `DNS_QUERY_ID` (`features.yaml → drop`); bỏ dòng thiếu `Label` hoặc `Attack`.
 - `DNS_QUERY_ID` là mã ngẫu nhiên của từng truy vấn DNS, giống cổng nguồn với từng kết nối. Giữ lại thì hai flow DNS giống hệt nhau vẫn bị coi là khác nhau: tỉ lệ trùng lặp chỉ còn 63,83% ở UNSW và 52,16% ở file gốc CIC-2018, và ở S2 có 15,5% dòng test của UNSW (63,1% của CIC-2018) giống hệt một dòng train/cal, chỉ khác mã này.
 - Ở cột đặc trưng số: ±inf đổi thành NaN, mọi NaN điền 0. Không bỏ dòng để tỉ lệ các lớp không bị lệch; không điền trung bình hay trung vị vì gây rò rỉ trước khi chia train/test.
+- Giá trị hữu hạn nhưng cực lớn được giữ nguyên: ở CIC-2018 có 59 dòng (52 dos, 7 benign) có `SRC_TO_DST_SECOND_BYTES` vượt giới hạn float32, lớn nhất 6,6e304 (tốc độ tính khi thời lượng gần bằng 0). Pipeline tiền xử lý lo phần này: `kind="distance"` lấy log1p; `kind="tree"` chặn trên ở `preprocessing.FLOAT32_MAX`, vì cây của sklearn và XGBoost ép dữ liệu về float32 và báo lỗi khi gặp giá trị vượt.
 - `make data` in ra số giá trị ±inf, NaN theo từng cột và tỉ lệ trùng lặp: chép các số này vào báo cáo (Bảng 2.2).
 
 ## 3. File chia → `data/splits/{bộ}_{kịch bản}.parquet`
