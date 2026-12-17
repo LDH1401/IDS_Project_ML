@@ -6,7 +6,7 @@ Cách dùng (A6):
     model = make_classifier("xgb")                        # Pipeline chưa fit
     model.fit(train[cols], train["label_family"])
     y_pred, score = predict_with_score(model, test[cols])  # score: điểm "là tấn công"
-Đặc trưng sau tiền xử lý (SHAP, A9): model[:-1].transform(X); mô hình đã fit: model[-1].
+Đặc trưng sau tiền xử lý (SHAP, A9): preprocessor(model).transform(X); mô hình đã fit: model[-1].
 """
 from __future__ import annotations
 
@@ -21,18 +21,21 @@ from src import config, preprocessing
 
 MODEL_NAMES = ("lr", "nb", "knn", "dt", "svm", "rf", "xgb")
 IMBALANCE_OPTIONS = ("none", "class_weight", "undersample", "smote")
-TREE_MODELS = ("dt", "rf", "xgb")     # build_preprocessor(kind="tree"); các mô hình còn lại dùng kind="distance"
+TREE_MODELS = ("dt", "rf", "xgb")     # kind="tree" (trừ khi smote); các mô hình còn lại dùng kind="distance"
 NYSTROEM_COMPONENTS = 500             # svm: số chiều của phép xấp xỉ kernel RBF
 PREDICT_CHUNK_ROWS = 100_000          # predict_with_score: số dòng mỗi lượt
+SAMPLER_STEP = "sample"               # tên bước lấy mẫu trong Pipeline (undersample, smote)
+SMOTE_K_NEIGHBORS = 5                 # SMOTE: số láng giềng cùng lớp dùng để nội suy
 
 
 def make_classifier(name: str, imbalance: str = "class_weight", seed: int = config.RANDOM_STATE):
-    """Trả về Pipeline CHƯA fit: tiền xử lý + (bước xử lý mất cân bằng) + mô hình.  (A6, A7)
+    """Trả về Pipeline CHƯA fit: tiền xử lý + (bước lấy mẫu) + mô hình.  (A6, A7)
 
     Các bước: các bước của preprocessing.build_preprocessor ("columns"; kind="tree" cho dt, rf, xgb,
-    kind="distance" cho lr, nb, knn, svm), rồi "model". Pipeline của imblearn, để A7 chèn được bước lấy
-    mẫu vào trước "model"; bước lấy mẫu chỉ chạy lúc fit, predict và transform bỏ qua nó. imblearn không
-    nhận Pipeline lồng ở giữa nên các bước tiền xử lý được trải ra; model[:-1] vẫn là phần tiền xử lý.
+    kind="distance" cho lr, nb, knn, svm và cho mọi mô hình khi imbalance="smote"), bước SAMPLER_STEP nếu
+    imbalance là "undersample" hoặc "smote", rồi "model". Pipeline của imblearn: bước lấy mẫu chỉ chạy lúc
+    fit, predict và transform bỏ qua nó. imblearn không nhận Pipeline lồng ở giữa nên các bước tiền xử lý
+    được trải ra; phần tiền xử lý là preprocessor(model).
 
     Mô hình (tham số mặc định, A8 sẽ tuning mô hình tốt nhất):
         lr   LogisticRegression (lbfgs, softmax nhiều lớp), max_iter=1000
@@ -50,19 +53,73 @@ def make_classifier(name: str, imbalance: str = "class_weight", seed: int = conf
                         có tham số class_weight nên nhận sample_weight tương đương (LabelEncodedClassifier);
                         với GaussianNB điều này nghĩa là xác suất tiên nghiệm đều nhau giữa các lớp.
                         KNN không có cơ chế trọng số lớp: "class_weight" với knn giống hệt "none".
-        "undersample", "smote": bước lấy mẫu của imblearn, cài ở A7.
+        "undersample"   bỏ bớt dòng Benign ngẫu nhiên cho bằng tổng số dòng tấn công (Benign : tấn công = 1 : 1);
+                        các họ tấn công giữ nguyên. Xem undersample_strategy.
+        "smote"         sinh thêm dòng cho các họ tấn công bằng SMOTE (nội suy giữa một dòng và một trong
+                        SMOTE_K_NEIGHBORS láng giềng gần nhất cùng họ), mỗi họ lên ít nhất
+                        số dòng Benign / số họ tấn công; Benign giữ nguyên. Xem smote_strategy.
+                        SMOTE đo khoảng cách nên chạy sau tiền xử lý kind="distance" (log1p rồi chuẩn hoá), kể
+                        cả với cây: log1p và chuẩn hoá là phép biến đổi đơn điệu từng cột nên cây chia dữ liệu
+                        train gần như cũ, chỉ khác vị trí ngưỡng và sai số float32 (A02 mục 3 đo ảnh hưởng
+                        này). Cột one-hot và cột mã (TCP_FLAGS, ...) cũng bị nội suy, nên dòng sinh ra có thể
+                        mang giá trị lẻ ở các cột này.
+        Với "undersample" và "smote" mô hình không dùng trọng số lớp (class_weight=None). Hai bước lấy mẫu
+        chỉ áp dụng cho dữ liệu đưa vào fit: script giới hạn số dòng train của svm, knn TRƯỚC khi fit, nên
+        việc lấy mẫu áp dụng trên tập con đó.
     """
     if name not in MODEL_NAMES:
         raise ValueError(f"name phải là một trong {MODEL_NAMES}, nhận {name!r}")
     if imbalance not in IMBALANCE_OPTIONS:
         raise ValueError(f"imbalance phải là một trong {IMBALANCE_OPTIONS}, nhận {imbalance!r}")
-    if imbalance in ("undersample", "smote"):
-        raise NotImplementedError(f"A7: make_classifier(imbalance={imbalance!r})")
     from imblearn.pipeline import Pipeline
 
-    prep = preprocessing.build_preprocessor(kind="tree" if name in TREE_MODELS else "distance", seed=seed)
+    kind = "tree" if name in TREE_MODELS and imbalance != "smote" else "distance"
+    steps = list(preprocessing.build_preprocessor(kind=kind, seed=seed).steps)
+    if imbalance in ("undersample", "smote"):
+        steps.append((SAMPLER_STEP, _sampler(imbalance, seed)))
     class_weight = "balanced" if imbalance == "class_weight" else None
-    return Pipeline([*prep.steps, ("model", _estimator(name, class_weight, seed))])
+    return Pipeline([*steps, ("model", _estimator(name, class_weight, seed))])
+
+
+def preprocessor(model):
+    """Phần tiền xử lý của Pipeline từ make_classifier (bỏ bước lấy mẫu và mô hình).
+
+    preprocessor(model).transform(X) là đặc trưng mô hình nhận lúc predict (SHAP, A9). Không dùng
+    model[:-1]: khi có bước lấy mẫu, model[:-1] kết thúc bằng bước đó và không có transform.
+    """
+    return model[:-2] if SAMPLER_STEP in model.named_steps else model[:-1]
+
+
+def undersample_strategy(y) -> dict:
+    """Số dòng giữ lại khi imbalance="undersample": {nhãn Benign: tổng số dòng tấn công}.  (A7)
+
+    Các họ tấn công giữ nguyên. Không bỏ dòng nào nếu Benign đã ít hơn tổng số dòng tấn công, hoặc y thiếu
+    Benign hay thiếu tấn công. Nhãn Benign: 0 nếu nhãn là số (label_bin), "benign" nếu nhãn là chuỗi.
+    """
+    labels, counts = np.unique(np.asarray(y), return_counts=True)
+    is_benign = labels == _benign_label(labels)
+    n_benign, n_attack = int(counts[is_benign].sum()), int(counts[~is_benign].sum())
+    if not is_benign.any() or n_attack == 0 or n_benign <= n_attack:
+        return {}
+    return {labels[is_benign][0]: n_attack}
+
+
+def smote_strategy(y) -> dict:
+    """Số dòng sau SMOTE của các lớp được sinh thêm khi imbalance="smote".  (A7)
+
+    Mỗi lớp tấn công có ít hơn T = số dòng Benign // số lớp tấn công được nâng lên T dòng, nên tổng số dòng
+    tấn công xấp xỉ số dòng Benign (lớp đã đông hơn T giữ nguyên). Benign giữ nguyên. Với nhãn nhị phân
+    (label_bin, S4) lớp tấn công được nâng lên bằng Benign. Lớp có không quá SMOTE_K_NEIGHBORS dòng giữ
+    nguyên vì SMOTE cần đủ láng giềng trong cùng lớp; y thiếu Benign thì không sinh thêm dòng nào.
+    """
+    labels, counts = np.unique(np.asarray(y), return_counts=True)
+    is_benign = labels == _benign_label(labels)
+    n_attack_classes = int((~is_benign).sum())
+    if not is_benign.any() or n_attack_classes == 0:
+        return {}
+    target = int(counts[is_benign].sum()) // n_attack_classes
+    return {label: target for label, n, benign in zip(labels, counts, is_benign)
+            if not benign and SMOTE_K_NEIGHBORS < n < target}
 
 
 def attack_score(model, X) -> np.ndarray:
@@ -151,10 +208,15 @@ class LabelEncodedClassifier(ClassifierMixin, BaseEstimator):
         return self.estimator_.predict_proba(X)
 
 
+def _benign_label(classes):
+    """Nhãn của lớp Benign: 0 nếu nhãn là số (label_bin), "benign" nếu nhãn là chuỗi (label_family)."""
+    return 0 if np.asarray(classes).dtype.kind in "biuf" else config.BENIGN
+
+
 def _benign_index(classes) -> int:
-    """Vị trí lớp Benign trong classes_: 0 nếu nhãn là số, "benign" nếu nhãn là chuỗi."""
+    """Vị trí lớp Benign trong classes_."""
     classes = np.asarray(classes)
-    benign = 0 if classes.dtype.kind in "biuf" else config.BENIGN
+    benign = _benign_label(classes)
     found = np.flatnonzero(classes == benign)
     if not found.size:
         raise ValueError(f"Mô hình không có lớp Benign {benign!r} (các lớp: {list(classes)})")
@@ -166,6 +228,15 @@ def _decision_score(decision: np.ndarray, benign_index: int) -> np.ndarray:
     if decision.ndim == 1:
         return decision if benign_index == 0 else -decision
     return -decision[:, benign_index]
+
+
+def _sampler(imbalance: str, seed: int):
+    """Bước lấy mẫu của imblearn cho imbalance="undersample" hoặc "smote"."""
+    if imbalance == "undersample":
+        from imblearn.under_sampling import RandomUnderSampler
+        return RandomUnderSampler(sampling_strategy=undersample_strategy, random_state=seed)
+    from imblearn.over_sampling import SMOTE
+    return SMOTE(sampling_strategy=smote_strategy, k_neighbors=SMOTE_K_NEIGHBORS, random_state=seed)
 
 
 def _estimator(name: str, class_weight: str | None, seed: int):

@@ -1,4 +1,4 @@
-"""Kiểm tra bộ phân loại (A6): 7 mô hình, điểm "là tấn công", dự đoán theo khúc."""
+"""Kiểm tra bộ phân loại (A6, A7): 7 mô hình, điểm "là tấn công", dự đoán theo khúc, bước lấy mẫu."""
 import pickle
 
 import numpy as np
@@ -13,6 +13,7 @@ from src.models import classifiers
 
 MODELS = classifiers.MODEL_NAMES
 PROBA_MODELS = [m for m in MODELS if m != "svm"]       # svm chỉ có decision_function
+SAMPLING = ("undersample", "smote")                    # hai cách có bước lấy mẫu trong Pipeline (A7)
 
 
 def _flows(seed=0):
@@ -36,6 +37,14 @@ def fitted(flows):
     """Mỗi mô hình fit một lần trên label_family, dùng chung cho các test bên dưới."""
     train, _, cols = flows
     return {name: classifiers.make_classifier(name).fit(train[cols], train[config.LABEL_FAMILY]) for name in MODELS}
+
+
+@pytest.fixture(scope="module")
+def fitted_sampling(flows):
+    """Mỗi (mô hình, cách lấy mẫu) fit một lần trên label_family."""
+    train, _, cols = flows
+    return {(name, imbalance): classifiers.make_classifier(name, imbalance=imbalance)
+            .fit(train[cols], train[config.LABEL_FAMILY]) for name in MODELS for imbalance in SAMPLING}
 
 
 @pytest.mark.parametrize("name", MODELS)
@@ -83,7 +92,7 @@ def test_tien_xu_ly_theo_loai_mo_hinh(fitted, flows, name):
     kind = "tree" if name in classifiers.TREE_MODELS else "distance"
     expected = preprocessing.build_preprocessor(kind=kind).fit(train[cols]).transform(test[cols])
     assert [step for step, _ in model.steps] == ["columns", "model"]
-    pd.testing.assert_frame_equal(model[:-1].transform(test[cols]), expected)   # đặc trưng sau tiền xử lý (A9)
+    pd.testing.assert_frame_equal(classifiers.preprocessor(model).transform(test[cols]), expected)  # SHAP (A9)
 
 
 def test_class_weight_va_none():
@@ -92,7 +101,8 @@ def test_class_weight_va_none():
               "nb": lambda m: m.class_weight, "xgb": lambda m: m.class_weight}
     for name, get in weight.items():
         assert get(classifiers.make_classifier(name)[-1]) == "balanced"
-        assert get(classifiers.make_classifier(name, imbalance="none")[-1]) is None
+        for imbalance in ("none", *SAMPLING):                          # lấy mẫu thì không dùng trọng số lớp
+            assert get(classifiers.make_classifier(name, imbalance=imbalance)[-1]) is None
     # KNN không có trọng số lớp: hai lựa chọn cho cùng một mô hình
     assert (classifiers.make_classifier("knn")[-1].get_params()
             == classifiers.make_classifier("knn", imbalance="none")[-1].get_params())
@@ -140,5 +150,77 @@ def test_clone_va_pickle(fitted, flows, name):
     assert not hasattr(clone(model)[-1], "classes_")                  # clone: bản chưa fit, cùng tham số
     restored = pickle.loads(pickle.dumps(model))
     np.testing.assert_array_equal(restored.predict(test[cols]), model.predict(test[cols]))
+    np.testing.assert_allclose(classifiers.attack_score(restored, test[cols]),
+                               classifiers.attack_score(model, test[cols]))
+
+
+def test_undersample_strategy():
+    y = np.array(["benign"] * 100 + ["dos"] * 20 + ["recon"] * 10, dtype=object)
+    assert classifiers.undersample_strategy(y) == {"benign": 30}       # Benign còn bằng tổng số dòng tấn công
+    assert classifiers.undersample_strategy(np.array([0] * 100 + [1] * 10, dtype="int8")) == {0: 10}   # S4
+    assert classifiers.undersample_strategy(np.array(["benign"] * 10 + ["dos"] * 20)) == {}   # Benign đã ít hơn
+    assert classifiers.undersample_strategy(np.array(["benign"] * 10)) == {}
+    assert classifiers.undersample_strategy(np.array(["dos"] * 10 + ["recon"] * 5)) == {}
+
+
+def test_smote_strategy():
+    y = np.array(["benign"] * 100 + ["dos"] * 70 + ["recon"] * 10 + ["other"] * 5, dtype=object)
+    # T = 100 // 3 = 33: recon lên 33 dòng; dos đã đông hơn T, other không đủ láng giềng: giữ nguyên
+    assert classifiers.smote_strategy(y) == {"recon": 33}
+    assert classifiers.smote_strategy(np.array([0] * 100 + [1] * 10, dtype="int8")) == {1: 100}   # S4
+    assert classifiers.smote_strategy(np.array(["dos"] * 10 + ["recon"] * 50)) == {}
+    assert classifiers.smote_strategy(np.array(["benign"] * 10)) == {}
+
+
+@pytest.mark.parametrize("imbalance", SAMPLING)
+@pytest.mark.parametrize("name", MODELS)
+def test_lay_mau_trong_pipeline(fitted_sampling, flows, name, imbalance):
+    train, test, cols = flows
+    model = fitted_sampling[name, imbalance]
+    assert [step for step, _ in model.steps] == ["columns", classifiers.SAMPLER_STEP, "model"]
+    y_pred, score = classifiers.predict_with_score(model, test[cols])   # predict bỏ qua bước lấy mẫu
+    assert len(y_pred) == len(test) and set(y_pred) <= set(train[config.LABEL_FAMILY])
+    assert roc_auc_score(test[config.LABEL_BIN], score) > 0.9
+
+
+@pytest.mark.parametrize("imbalance", SAMPLING)
+def test_so_dong_moi_lop_sau_lay_mau(fitted_sampling, flows, imbalance):
+    # GaussianNB đếm số dòng mỗi lớp nó nhận: đúng bằng số dòng mà hàm chọn số mẫu yêu cầu
+    train, _, _ = flows
+    y = train[config.LABEL_FAMILY]
+    strategy = {"undersample": classifiers.undersample_strategy, "smote": classifiers.smote_strategy}[imbalance]
+    changed = strategy(y)
+    assert changed                                                     # dữ liệu giả có lớp cần lấy mẫu
+    model = fitted_sampling["nb", imbalance]
+    seen = dict(zip(model.classes_, model[-1].estimator_.class_count_))
+    assert seen == {**y.value_counts().to_dict(), **changed}
+
+
+@pytest.mark.parametrize("imbalance", SAMPLING)
+@pytest.mark.parametrize("name", ["dt", "xgb", "lr"])
+def test_tien_xu_ly_khi_lay_mau(fitted_sampling, flows, name, imbalance):
+    # SMOTE đo khoảng cách nên mọi mô hình, kể cả cây, dùng kind="distance"; undersample giữ kiểu của mô hình.
+    # Tiền xử lý fit trên toàn bộ train, trước bước lấy mẫu.
+    train, test, cols = flows
+    kind = "distance" if imbalance == "smote" or name not in classifiers.TREE_MODELS else "tree"
+    expected = preprocessing.build_preprocessor(kind=kind).fit(train[cols]).transform(test[cols])
+    got = classifiers.preprocessor(fitted_sampling[name, imbalance]).transform(test[cols])
+    pd.testing.assert_frame_equal(got, expected)
+
+
+@pytest.mark.parametrize("imbalance", SAMPLING)
+def test_lay_mau_lap_lai_duoc(fitted_sampling, flows, imbalance):
+    train, test, cols = flows
+    again = classifiers.make_classifier("dt", imbalance=imbalance).fit(train[cols], train[config.LABEL_FAMILY])
+    np.testing.assert_array_equal(again.predict(test[cols]), fitted_sampling["dt", imbalance].predict(test[cols]))
+
+
+@pytest.mark.parametrize("imbalance", SAMPLING)
+@pytest.mark.parametrize("name", MODELS)
+def test_clone_va_pickle_khi_lay_mau(fitted_sampling, flows, name, imbalance):
+    _, test, cols = flows
+    model = fitted_sampling[name, imbalance]
+    assert not hasattr(clone(model)[-1], "classes_")
+    restored = pickle.loads(pickle.dumps(model))                       # hàm chọn số mẫu là hàm cấp module
     np.testing.assert_allclose(classifiers.attack_score(restored, test[cols]),
                                classifiers.attack_score(model, test[cols]))
