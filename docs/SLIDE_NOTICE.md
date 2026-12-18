@@ -42,5 +42,14 @@
 - **Chuyển tiếp sang Slide 10 (S4 Cross-dataset):** Khi đổi sang mạng khác (S4), **cả hai tầng đều gãy**: `xgb` DR tụt còn `6,89%` (UNSW→CIC) và `2,30%` (CIC→UNSW); còn Conformal Tầng 1 vỡ cam kết FPR (`iforest` `11,6% / 42,9%`, `ocsvm` `72,3% / 69,4%`).
 - **Hình khuyên dùng:** `results/figures/b8_s4-cross-dataset.png`.
 
+## Slide 10 (B · Vì sao S4 thất bại? Phân tích Dịch chuyển phân phối — B10)
+- **Con số giật gân mở màn slide:** “Ngay cả chỉ xét lưu lượng **bình thường (`Benign`)** trên cùng 39 cột NetFlow, mô hình Random Forest phân biệt UNSW với CIC-2018 đạt **`ROC-AUC = 0,999999`** (gần 1,00 tuyệt đối)!”
+- **Ba nhóm thủ phạm lộ diện ngay trên biểu đồ:**
+  1. `L4_DST_PORT` (**`KS = 0,848`**, `#1` quan trọng nhất).
+  2. Nhóm truyền lại TCP (`RETRANSMITTED_*`: **`KS = 0,819–0,842`**).
+  3. Nhóm `TTL` (`MIN_TTL` / `MAX_TTL`: **`KS = 0,743`** — UNSW cố định `TTL=31` còn CIC ở `0/128`).
+- **Tổng số cột lệch nặng:** **24 / 39 đặc trưng** có `KS ≥ 0,50`.
+- **Hình nên đưa lên slide:** `results/figures/b10_ks-top-features.png` (tô đỏ sẵn nhóm shortcut!) và `results/figures/b10_feature-shift-overlay.png` (6 đường ECDF tách đôi rõ mồn một).
+
 ---
-*(Sẽ tiếp tục cập nhật Slide 10 và Slide 13 sau các mốc B10 và B11/B13.)*
+*(Sẽ tiếp tục cập nhật Slide 13 và Slide chung 14–15 sau mốc B11/B13.)*

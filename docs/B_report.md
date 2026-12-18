@@ -71,5 +71,13 @@
   - **S3 (`cic2018 S3-bruteforce`):** `xgb` để lọt **`1.673 / 1.689` flow (`99,05%`)** vào cột `benign`; `hybrid` chuyển **`1.433` flow (`84,84%`)** sang cột cảnh báo `unknown`.
   - **S4 (`xgb`):** **`93,11%`** tấn công CIC (`53.394` flow) và **`97,70%`** tấn công UNSW (`39.376` flow) bị phân loại nhầm thành `benign`.
 
+### 5.2 Phân tích Dịch chuyển phân phối giữa UNSW và CIC-2018 (B10)
+- **Hình chèn:** `results/figures/b10_adv-importance.png`, `results/figures/b10_ks-top-features.png`, `results/figures/b10_feature-shift-overlay.png`.
+- **Bảng số liệu nguồn:** `results/metrics/b10_adv-validation.csv`, `results/metrics/b10_ks-table.csv`.
+- **Ý chính cần viết:**
+  - Chỉ dùng riêng traffic `Benign` (đã khử trùng lặp) của 2 mạng, **Adversarial Validation** (Random Forest, 5-fold CV) đạt **`ROC-AUC = 0,999999`**, chứng minh hai mạng tách biệt gần như hoàn toàn về phân phối nền.
+  - Kiểm định **Kolmogorov–Smirnov** cho thấy **24 / 39 đặc trưng** có `KS ≥ 0,50` (`p ≈ 0`). Các đặc trưng dịch chuyển mạnh nhất gồm cả nhóm **shortcut môi trường** (`L4_DST_PORT` `KS=0,8479`, `MIN_TTL` `0,7432`, `MAX_TTL` `0,7429`) và nhóm **cấu trúc gói/TCP của phòng lab** (`RETRANSMITTED_OUT_PKTS` `0,8423`, `RETRANSMITTED_IN_BYTES` `0,8223`, `RETRANSMITTED_OUT_BYTES` `0,8188`, `MIN_IP_PKT_LEN` `0,7435`).
+  - Hệ quả kép: các mô hình cây mất hiệu lực khi đổi mạng (`S4`) và tập hiệu chuẩn `cal` của mạng nguồn không còn đại diện cho `Benign` mạng đích, làm Conformal Anomaly Detection mất bảo đảm `FPR ≤ α`. *(Ghi chú: Đối chiếu với top đặc trưng SHAP của A9 sẽ bổ sung sau khi A9 merge.)*
+
 ---
-*(Các mục **5.2 Dịch chuyển phân phối (B10)** và **6.x Conformal & B13** sẽ được điền tiếp ngay sau các mốc B10–B13.)*
+*(Mục **Chương 6 · Conformal & So sánh kiến trúc hệ lai (B11, B13)** sẽ được điền tiếp ngay sau mốc cuối.)*

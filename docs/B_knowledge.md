@@ -54,5 +54,14 @@
 - **Câu hỏi phản biện:** *Tại sao trên S4, `Naive Bayes` (`unsw -> cic2018`) có DR tới 96,42%, cao hơn nhiều `XGBoost` (6,89%)?*
   - **Trả lời:** Vì `Naive Bayes` có `FPR = 65,85%` (gần 2/3 traffic bình thường cũng bị hô là tấn công)! Một mô hình báo động bừa thì DR lúc nào cũng cao; nhìn sang `FPR` và `PR-AUC` (`0,34`) sẽ thấy nó không dùng được trong thực tế.
 
+## 7. Dịch chuyển phân phối giữa hai mạng (B10)
+- **Tại sao gọi là Adversarial Validation?**
+  - Thông thường Random Forest học phân biệt `Attack` vs `Benign`. Ở đây ta đảo mục tiêu: bỏ `Attack` đi, chỉ giữ `Benign` của 2 mạng và bắt mô hình đoán `0 = UNSW`, `1 = CIC-2018`. Nếu AUC cao gần `1,0`, chứng tỏ hai môi trường mạng có chữ ký nền hoàn toàn khác nhau — thuật ngữ gọi là **covariate shift**.
+- **2 con số cốt lõi của B10:**
+  - `5-fold CV ROC-AUC = 0,999999` (phân biệt `Benign` UNSW vs CIC chính xác gần 100%).
+  - **24 / 39 đặc trưng** có `KS statistic ≥ 0,50` (`p-value ≈ 0`). Đứng đầu là `L4_DST_PORT` (`KS = 0,8479`), `RETRANSMITTED_OUT_PKTS` (`0,8423`), `RETRANSMITTED_IN_BYTES` (`0,8223`), `RETRANSMITTED_OUT_BYTES` (`0,8188`), `MIN_IP_PKT_LEN` (`0,7435`), `MIN_TTL` (`0,7432`), `MAX_TTL` (`0,7429`).
+- **Câu hỏi phản biện:** *Nếu `L4_DST_PORT` và `TTL` gây dịch chuyển nặng như vậy, sao không xoá bỏ luôn chúng?*
+  - **Trả lời:** Có thí nghiệm **A10** (của Thành viên A) khảo sát việc bỏ từng nhóm shortcut (`ttl`, `port`, `l7`, `duration`). Tuy nhiên nếu bỏ quá nhiều đặc trưng hạ tầng, khả năng nhận diện trong mạng gốc giảm đi (ví dụ `recon` hay tấn công web dựa mạnh vào cổng đích), trong khi vẫn còn hàng loạt cột TCP/gói (`RETRANSMITTED_*`, `MIN_IP_PKT_LEN`) dịch chuyển do cấu hình phòng lab. Giải pháp căn cơ hơn là **hiệu chuẩn lại (re-calibrate)** hoặc **fine-tune trên chính traffic Benign của mạng đích**.
+
 ---
-*(Sẽ cập nhật tiếp phần Dịch chuyển B10, Conformal & Thứ tự lọc B11/B13.)*
+*(Sẽ cập nhật tiếp phần Conformal & Thứ tự lọc B11/B13.)*
