@@ -52,5 +52,24 @@
   - Khả năng phát hiện phân hoá theo họ tấn công (`bruteforce` CIC đạt `85,21%`, `bot-backdoor` UNSW đạt `72,88%`, `recon` UNSW đạt `56,92%`, nhưng `other`/*Infilteration* CIC chỉ `1,08%` vì chồng lấn hoàn toàn với Benign).
   - Khi ghép hệ lai trên S1/S2 (B7), `DR` tăng nhẹ (`99,84% → 99,89%` ở UNSW S2, `97,73% → 97,76%` ở CIC S2) và `FPR` chỉ tăng đúng `+0,77%` đến `+0,95%`.
 
+### 4.4 Kịch bản S3 (Zero-day) và S4 (Cross-dataset) (B8)
+- **Hình chèn:** `results/figures/b8_s3-zeroday.png`, `results/figures/b8_s4-cross-dataset.png`.
+- **Bảng số liệu nguồn:** `results/metrics/b8_s3-zeroday.csv` (72 dòng: 12 mô hình × 6 kịch bản S3), `results/metrics/b8_s4-cross-dataset.csv` (24 dòng: 12 mô hình × 2 chiều S4).
+- **Ý chính cần viết:**
+  - **Ở S3 (Zero-day hold-out):** Khi ẩn họ tấn công hoàn toàn mới (`cic2018 S3-bruteforce`), `xgb` chỉ bắt được **`0,95%`**, nhưng hệ lai `hybrid` nâng **`DR_zeroday` lên `85,79%`** (chỉ tốn `+0,94%` FPR). Ở `cic2018 S3-dos`, `hybrid` nâng DR từ **`65,14% → 80,13%`**; ở `unsw S3-exploit-web`, nâng **`66,72% → 72,90%`**. Với `cic2018 S3-other` (*Infilteration*), vì hành vi trùng `Benign`, bỏ `other` làm FPR của `xgb` rớt từ `11,01% → 0,002%`, nhưng cả Tầng 1 và Tầng 2 chỉ bắt được `1,23%`.
+  - **Ở S4 (Cross-dataset):** Cả 7 bộ phân loại có giám sát đều sụp đổ (`xgb` DR chỉ **`6,89%`** chiều UNSW → CIC và **`2,30%`** chiều CIC → UNSW; `rf` **`2,36%`** và **`0,08%`**). Đồng thời Tầng 1 mất kiểm soát Conformal (`iforest` FPR **`11,57%` / `42,90%`**, `ocsvm` **`72,32%` / `69,38%`**, `kmeans` **`71,00%` / `50,14%`**).
+
 ---
-*(Các mục **4.4 Kết quả S3 & S4**, **5.x Confusion Matrix & Dịch chuyển phân phối**, **6.x Conformal & B13** sẽ được điền tiếp ngay sau các mốc B8–B13.)*
+
+## Chương 5 · Phân tích sai sót & Dịch chuyển phân phối
+
+### 5.1 Ma trận nhầm lẫn trên S2, S3 và S4 (B9)
+- **Hình chèn:** `results/figures/b9_confusion-s2.png`, `results/figures/b9_confusion-s3-s4.png`.
+- **Bảng số liệu nguồn:** `results/metrics/b9_top-confusions.csv` (28 cặp nhầm lẫn nổi bật `support >= 50`).
+- **Ý chính cần viết:**
+  - **S2 (`xgb`):** Trên CIC-2018, cặp lỗi lớn nhất là `benign -> other` (**5.540 flow, 11,01%**) và `dos -> exploit-web` (**2.249 flow, 15,40%**). Trên UNSW, nhầm lẫn tập trung ở `benign -> exploit-web` (**1.380 flow**) và nhầm chéo nội bộ tấn công `exploit-web -> dos` (**603 flow**), `dos -> exploit-web` (**244 flow, 21,33%**), `recon ↔ bot-backdoor` (**125 / 56 flow**).
+  - **S3 (`cic2018 S3-bruteforce`):** `xgb` để lọt **`1.673 / 1.689` flow (`99,05%`)** vào cột `benign`; `hybrid` chuyển **`1.433` flow (`84,84%`)** sang cột cảnh báo `unknown`.
+  - **S4 (`xgb`):** **`93,11%`** tấn công CIC (`53.394` flow) và **`97,70%`** tấn công UNSW (`39.376` flow) bị phân loại nhầm thành `benign`.
+
+---
+*(Các mục **5.2 Dịch chuyển phân phối (B10)** và **6.x Conformal & B13** sẽ được điền tiếp ngay sau các mốc B10–B13.)*
