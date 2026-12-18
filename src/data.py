@@ -112,6 +112,30 @@ def subsample_stratified(lf: pl.LazyFrame, n_total: int, by: str = config.ATTACK
     return df
 
 
+def sample_stratified(df: pd.DataFrame, n_total: int, by: str = config.LABEL_FAMILY,
+                      seed: int = config.RANDOM_STATE, min_per_class: int = MIN_PER_CLASS) -> pd.DataFrame:
+    """Lấy mẫu phân tầng đúng n_total dòng của một DataFrame đã nạp vào RAM.  (A6)
+
+    Cùng quy tắc chia số dòng với subsample_stratified (_quotas): lớp có không quá min_per_class dòng giữ
+    hết, lớp lớn hơn được ít nhất min_per_class dòng, phần còn lại chia theo tỉ lệ. Dùng để lấy tập train
+    con cho SVM, KNN (scripts/03_run_classifiers.py). Giữ nguyên index và thứ tự dòng; nếu n_total không
+    nhỏ hơn số dòng thì trả về toàn bộ.
+    """
+    if n_total <= 0:
+        raise ValueError(f"n_total phải dương, nhận được {n_total}")
+    if df[by].isna().any():
+        raise ValueError(f"Cột {by!r} có giá trị trống")
+    labels = df[by].to_numpy()
+    counts = df[by].value_counts().to_dict()
+    quotas = _quotas(counts, n_total, min_per_class)
+    rng = np.random.default_rng(seed)
+    keep = []
+    for name in sorted(counts, key=_class_order):                 # thứ tự cố định để kết quả lặp lại được
+        idx, q = np.flatnonzero(labels == name), quotas[name]
+        keep.append(idx if q >= len(idx) else rng.choice(idx, size=q, replace=False))
+    return df.iloc[np.sort(np.concatenate(keep))]
+
+
 def _class_order(name) -> tuple:
     return (name is None, str(name))
 
@@ -166,8 +190,8 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Làm sạch dữ liệu.  (A2)
 
     Các bước (ghi vào báo cáo, mục làm sạch dữ liệu):
-    1. Bỏ các cột trong configs/features.yaml → drop: IP nguồn, IP đích (định danh máy, gây rò rỉ)
-       và cổng nguồn (gần như ngẫu nhiên).
+    1. Bỏ các cột trong configs/features.yaml → drop: IP nguồn, IP đích (định danh máy, gây rò rỉ),
+       cổng nguồn và mã truy vấn DNS (giá trị ngẫu nhiên của từng kết nối, từng truy vấn).
     2. Bỏ các dòng thiếu nhãn (Label hoặc Attack rỗng): không dùng được để train hay đánh giá.
     3. Ở các cột đặc trưng số: đổi ±inf thành NaN, rồi điền 0 cho mọi NaN. Không bỏ dòng, để tỉ lệ
        các lớp không bị lệch nếu các giá trị lỗi tập trung ở một loại tấn công (±inf thường sinh ra khi
@@ -181,7 +205,7 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         n_dropped_no_label        số dòng bị bỏ vì thiếu nhãn
         n_inf, n_nan              số giá trị ±inf và NaN ban đầu ở các cột đặc trưng (NaN không tính inf)
         inf_by_col, nan_by_col    chi tiết theo cột, chỉ liệt kê cột có giá trị lỗi
-        duplicate_ratio           tỉ lệ bản trùng lặp, tính sau khi đã bỏ cột IP và cổng nguồn
+        duplicate_ratio           tỉ lệ bản trùng lặp, tính sau khi đã bỏ các cột trong drop
     """
     drop_cols = config.load_yaml("features")["drop"]
     n_raw = len(df)

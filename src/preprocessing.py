@@ -7,7 +7,8 @@ Ba nhóm cột, khai báo trong configs/features.yaml:
     codes         cột số mang ý nghĩa mã (cổng, TTL, cờ TCP, mã ICMP/DNS/FTP): chỉ chuẩn hoá
     còn lại       độ lớn (byte, gói, thời gian, tốc độ, độ dài gói): log1p rồi chuẩn hoá
 kind="tree" giữ nguyên giá trị của hai nhóm cột số: cây không cần chuẩn hoá, và log1p không đổi
-thứ tự các giá trị nên không đổi cách cây chia nhánh.
+thứ tự các giá trị nên không đổi cách cây chia nhánh. Ngoại lệ duy nhất: cột độ lớn bị chặn trên ở
+FLOAT32_MAX (xem _clip_float32).
 """
 from __future__ import annotations
 
@@ -24,6 +25,9 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 from sklearn.utils import resample
 
 from src import config
+
+# Mô hình cây của sklearn và XGBoost ép dữ liệu về float32: giá trị lớn hơn mức này thành vô cực và gây lỗi
+FLOAT32_MAX = float(np.finfo(np.float32).max)
 
 # Cột không bao giờ đưa vào mô hình
 NON_FEATURE_COLS = (config.ID_COL, config.ATTACK_COL, "Label", config.LABEL_BIN, config.LABEL_FAMILY)
@@ -73,7 +77,8 @@ def build_preprocessor(kind: str = "tree", select_k: int | None = None,
                        seed: int = config.RANDOM_STATE) -> Pipeline:
     """Trả về Pipeline tiền xử lý CHƯA fit.  (A5)
 
-    kind="tree":     cho Decision Tree, Random Forest, XGBoost: cột số giữ nguyên
+    kind="tree":     cho Decision Tree, Random Forest, XGBoost: cột số giữ nguyên, trừ việc chặn trên
+                     cột độ lớn ở FLOAT32_MAX
     kind="distance": cho LR, SVM, KNN, Naive Bayes và bộ phát hiện bất thường:
                      log1p cho cột độ lớn, rồi StandardScaler cho mọi cột số
     Cả hai kiểu: PROTOCOL, L7_PROTO lấy phần nguyên (L7_PROTO 7.178 là HTTP.Amazon → 7 là HTTP) rồi
@@ -101,7 +106,8 @@ def build_preprocessor(kind: str = "tree", select_k: int | None = None,
     categorical, codes = tuple(cfg["categorical"]), tuple(cfg["codes"])
     not_magnitude = (*categorical, *codes, *NON_FEATURE_COLS, *cfg["drop"], *cfg["labels"])
     if kind == "tree":
-        magnitude_step, code_step = "passthrough", "passthrough"
+        magnitude_step = FunctionTransformer(_clip_float32, feature_names_out="one-to-one")
+        code_step = "passthrough"
     else:
         magnitude_step = Pipeline([("log1p", FunctionTransformer(_log1p, feature_names_out="one-to-one")),
                                    ("scale", StandardScaler())])
@@ -140,6 +146,13 @@ def _log1p(X):
     if (np.asarray(X) < 0).any():
         raise ValueError("log1p: cột độ lớn có giá trị âm. Dữ liệu đã làm sạch không có giá trị âm; kiểm tra đầu vào")
     return np.log1p(X)
+
+
+def _clip_float32(X):
+    """Chặn trên cột độ lớn ở FLOAT32_MAX (kind="tree"). Chỉ CIC-2018 có giá trị vượt mức này: 59 dòng
+    SRC_TO_DST_SECOND_BYTES tới 6,6e304 (tốc độ tính khi thời lượng gần bằng 0). Thứ tự các giá trị
+    không đổi nên cây chia nhánh như cũ; các giá trị vượt mức chỉ không còn phân biệt được với nhau."""
+    return np.minimum(X, FLOAT32_MAX)
 
 
 def _integer_part(X):

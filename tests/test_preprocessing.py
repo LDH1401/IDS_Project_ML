@@ -88,6 +88,27 @@ def test_subsample_stratified_giu_lop_hiem_va_dung_dong(tmp_path):
     assert len(data.subsample_stratified(lf, 10_000)) == 3000     # ngân sách đủ: giữ toàn bộ
 
 
+def test_sample_stratified_tren_dataframe():
+    df = make_flows(3000, n_duplicates=0).set_index(np.arange(5000, 8000))   # index không bắt đầu từ 0
+    df.loc[df.index[::150], config.LABEL_FAMILY] = "other"                    # 20 dòng: lớp hiếm
+    counts = df[config.LABEL_FAMILY].value_counts().to_dict()
+
+    out = data.sample_stratified(df, 1000, min_per_class=100)
+    assert len(out) == 1000
+    assert out[config.LABEL_FAMILY].value_counts().to_dict() == data._quotas(counts, 1000, 100)
+    assert (out[config.LABEL_FAMILY] == "other").sum() == 20                  # lớp hiếm: giữ hết
+    assert out.index.is_monotonic_increasing                                  # giữ thứ tự và index gốc
+    pd.testing.assert_frame_equal(out, df.loc[out.index])
+
+    assert data.sample_stratified(df, 1000, min_per_class=100).index.equals(out.index)
+    assert not data.sample_stratified(df, 1000, min_per_class=100, seed=1).index.equals(out.index)
+    assert len(data.sample_stratified(df, 10_000)) == 3000                    # ngân sách đủ: giữ toàn bộ
+    binary = data.sample_stratified(df, 500, by=config.LABEL_BIN, min_per_class=100)   # nhãn số
+    assert len(binary) == 500 and binary[config.LABEL_BIN].value_counts().min() >= 100
+    with pytest.raises(ValueError, match="trống"):
+        data.sample_stratified(df.assign(label_family=None), 100)
+
+
 def test_clean_dien_0_va_bo_dong_thieu_nhan():
     df = make_flows(50, n_duplicates=0)
     df.loc[1, "SRC_TO_DST_SECOND_BYTES"] = np.nan
@@ -220,6 +241,16 @@ def test_preprocessor_tree_giu_nguyen_cot_so_one_hot_cot_phan_loai():
     onehot = ["PROTOCOL_6", "PROTOCOL_17", "L7_PROTO_5", "L7_PROTO_7", "L7_PROTO_91"]
     assert sorted(set(out.columns) - set(numeric)) == sorted(onehot)
     assert (out[onehot].sum(axis=1) == 2).all()            # mỗi cột phân loại bật đúng một cột one-hot
+
+
+def test_preprocessor_tree_chan_gia_tri_vuot_float32():
+    # CIC-2018 có SRC_TO_DST_SECOND_BYTES tới 6,6e304: ép về float32 (cây của sklearn, XGBoost) thành vô cực
+    X, y = _xy()
+    X.loc[X.index[0], "SRC_TO_DST_SECOND_BYTES"] = 6.6e304
+    out = preprocessing.build_preprocessor("tree").fit_transform(X, y)
+    assert out["SRC_TO_DST_SECOND_BYTES"].iloc[0] == preprocessing.FLOAT32_MAX
+    assert np.isfinite(out.to_numpy(dtype=np.float32)).all()
+    pd.testing.assert_series_equal(out["SRC_TO_DST_SECOND_BYTES"].iloc[1:], X["SRC_TO_DST_SECOND_BYTES"].iloc[1:])
 
 
 def test_preprocessor_distance_log1p_chuan_hoa_theo_train():

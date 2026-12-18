@@ -1,7 +1,9 @@
 # Nhóm đặc trưng dùng chung (chốt ở C1). Tên cột theo NetFlow v2.
 
-# Bỏ trước khi đưa vào mô hình: định danh gây rò rỉ, cổng nguồn gần như ngẫu nhiên (A2)
-drop: [IPV4_SRC_ADDR, IPV4_DST_ADDR, L4_SRC_PORT]
+# Bỏ ngay khi làm sạch, không đưa vào mô hình: định danh máy gây rò rỉ (IP), giá trị ngẫu nhiên của từng
+# kết nối hay truy vấn (cổng nguồn, mã truy vấn DNS). Mã DNS ngẫu nhiên làm hai flow DNS giống hệt nhau
+# trông như khác nhau, nên giữ lại thì khử trùng lặp bỏ sót nhiều bản trùng (C1, báo cáo mục 2.3)
+drop: [IPV4_SRC_ADDR, IPV4_DST_ADDR, L4_SRC_PORT, DNS_QUERY_ID]
 
 # Cột nhãn trong dữ liệu gốc
 labels: [Label, Attack]
@@ -12,7 +14,7 @@ categorical: [PROTOCOL, L7_PROTO]
 # Cột số mang ý nghĩa mã, không phải độ lớn: không lấy log1p, chỉ chuẩn hoá (A5).
 # Mọi cột số còn lại (byte, gói, thời gian, tốc độ, độ dài gói, cửa sổ TCP) là độ lớn: log1p rồi chuẩn hoá.
 codes: [L4_DST_PORT, MIN_TTL, MAX_TTL, TCP_FLAGS, CLIENT_TCP_FLAGS, SERVER_TCP_FLAGS,
-        ICMP_TYPE, ICMP_IPV4_TYPE, DNS_QUERY_ID, DNS_QUERY_TYPE, FTP_COMMAND_RET_CODE]
+        ICMP_TYPE, ICMP_IPV4_TYPE, DNS_QUERY_TYPE, FTP_COMMAND_RET_CODE]
 
 # Nhóm nghi là "lối tắt" do môi trường giả lập; bỏ từng nhóm trong thí nghiệm A10
 shortcut_candidates:

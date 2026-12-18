@@ -99,7 +99,7 @@ def add_calibration(split: pd.Series, df: pd.DataFrame, cal_frac: float = 0.2,
 def dedup_columns(df: pd.DataFrame) -> list[str]:
     """Các cột dùng để nhận diện bản trùng lặp: mọi đặc trưng mô hình nhìn thấy, cộng label_family.  (B4)
 
-    Bỏ row_id, các cột nhãn khác và các cột định danh trong features.yaml → drop (IP, cổng nguồn) trước khi
+    Bỏ row_id, các cột nhãn khác và các cột định danh trong features.yaml → drop (IP, cổng nguồn, mã truy vấn DNS) trước khi
     so sánh, theo kế hoạch mục 4.2: "khử trùng lặp, bỏ cột định danh trước khi chia". Hai flow chỉ khác nhau
     ở IP hay cổng nguồn là bản trùng, vì mô hình thấy chúng giống hệt nhau. So theo label_family chứ không
     theo Attack, vì bộ phân loại học label_family: hai flow giống hệt nhau, cùng họ, khác tên tấn công gốc

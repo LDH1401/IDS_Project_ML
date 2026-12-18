@@ -31,8 +31,8 @@
 - [x] **A2 · Tải và làm sạch NF-UNSW-NB15-v2** · tuần 1 · 🔴 · R1
   - [x] Tải `NF-UNSW-NB15-v2.csv` vào `data/raw/` (đúng bản NetFlow v2: 45 cột, có `Label` và `Attack`)
   - [x] `data.scan_raw`: đọc lười bằng Polars
-  - [x] `data.clean`: bỏ IP và cổng nguồn, xử lý ±inf/NaN, ghi rõ cách xử lý
-  - [x] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp (UNSW: 63,83%)
+  - [x] `data.clean`: bỏ IP, cổng nguồn và `DNS_QUERY_ID`, xử lý ±inf/NaN, ghi rõ cách xử lý
+  - [x] `data.duplicate_ratio`: đo và ghi lại tỉ lệ trùng lặp (UNSW: 69,38%)
   - [x] `make data` tạo `data/processed/unsw.parquet` đúng schema chung (giữ toàn bộ 2.390.275 flow, không lấy mẫu)
 - [x] **A3 · EDA bộ UNSW** · tuần 1 · 🔴 · R1
   - [x] Notebook `A01_eda_unsw`: phân phối lớp
@@ -40,25 +40,25 @@
   - [x] Tương quan giữa các đặc trưng
   - [x] PCA 2 chiều
   - [x] Hình lưu ở `results/figures/a3_*.png`
-- [ ] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
+- [x] **A4 · Nháp bảng ánh xạ nhãn chung** · tuần 1 · 🔴 · R1
   - [x] Bản nháp `configs/label_mapping.yaml`
   - [x] Đối chiếu với `df["Attack"].value_counts()` sau khi tải dữ liệu (UNSW: khớp 10/10 tên; CIC-2018: khớp 15/15 tên)
   - [x] `data.map_labels`: thêm `label_bin`, `label_family`; báo lỗi khi gặp nhãn lạ
-  - [ ] Chốt cùng B ở buổi họp cuối tuần 1 (C1)
+  - [x] Chốt cùng B ở buổi họp cuối tuần 1 (C1) · 15/12: giữ nguyên bản nháp (đã khớp dữ liệu và các họ S3), ghi lý do các ánh xạ khó vào file
 - [x] **A5 · Pipeline tiền xử lý dùng chung** · tuần 1–2 · 🔴 · R2
   - [x] `preprocessing.feature_columns`: bỏ cột nhãn, IP, cổng nguồn; bỏ được từng nhóm shortcut (thêm nhóm `duration` cho lỗi tràn số ở `FLOW_DURATION_MILLISECONDS`)
-  - [x] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO` (giá trị dưới 0,01% số dòng train; cột mã như cổng, TTL, cờ TCP khai báo ở `features.yaml → codes`, không lấy log1p)
+  - [x] `preprocessing.build_preprocessor`: log1p, chuẩn hoá, one-hot `PROTOCOL`, gom giá trị hiếm của `L7_PROTO` (giá trị dưới 0,01% số dòng train; cột mã như cổng, TTL, cờ TCP khai báo ở `features.yaml → codes`, không lấy log1p) · sửa khi chạy A6: `kind="tree"` chặn trên cột độ lớn ở giới hạn float32 (59 dòng `SRC_TO_DST_SECOND_BYTES` của CIC-2018 lớn tới 6,6e304 làm cây báo lỗi)
   - [x] Tuỳ chọn chọn đặc trưng (MI, RF) và PCA
   - [x] Mọi bước nằm trong Pipeline, chỉ fit trên train
   - [x] Test trong `tests/test_preprocessing.py` chạy qua (không còn bị bỏ qua)
   - [x] Giao cho B ở mốc tuần 1 để làm B5: dùng `build_preprocessor(kind="distance")`, không dùng `select_k` (bộ phát hiện bất thường fit không có nhãn)
-- [ ] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
-  - [ ] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM
-  - [ ] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95%
-  - [ ] SVM, KNN: đổi lấy mẫu train ngẫu nhiên sang phân tầng (TODO trong `scripts/03_run_classifiers.py`)
-  - [ ] `make classify`: dự đoán lưu vào `results/preds/`, nhật ký vào `results/logs/experiments_A.csv`
-  - [ ] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp)
-  - [ ] Giao code cho B ở mốc tuần 2 để chạy S3, S4 và hệ lai
+- [x] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
+  - [x] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM (chọn XGBoost; SVM là Nyström + LinearSVC; mặc định `class_weight="balanced"`, NB và XGBoost nhận trọng số tương đương qua `LabelEncodedClassifier`; Pipeline của imblearn để A7 chèn bước lấy mẫu)
+  - [x] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95% (1 − P(Benign); SVM dùng `decision_function`). `predict_with_score` dự đoán theo khúc 100.000 dòng
+  - [x] SVM, KNN: đổi lấy mẫu train ngẫu nhiên sang phân tầng (TODO trong `scripts/03_run_classifiers.py`) · `data.sample_stratified`: họ có không quá 1.000 dòng giữ hết, họ lớn hơn được ít nhất 1.000 dòng
+  - [x] `make classify`: dự đoán lưu vào `results/preds/`, nhật ký vào `results/logs/experiments_A.csv` · chạy riêng kịch bản: `make classify SCENARIOS="S1 S2"` (28 lượt, 48 phút trên máy 4 nhân)
+  - [x] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp) · tốt nhất ở S2: UNSW là XGBoost (macro-F1 0,594); CIC-2018 là KNN (0,758). Trọng số `balanced` làm FPR ở CIC-2018 tăng vọt (XGBoost 11,5%, báo nhầm Benign DNS thành Infilteration): chuyển cho A7
+  - [x] Giao code cho B ở mốc tuần 2 để chạy S3, S4 và hệ lai: `make classify SCENARIOS="S3 S4"` (`S3` là mọi `S3-<họ>`); hệ lai đọc `results/preds/{bộ}_{kịch bản}_xgb.parquet`
 - [ ] **A7 · Xử lý mất cân bằng** · tuần 2 · 🔴 · R2
   - [ ] So sánh `class_weight`, undersample Benign, SMOTE (đặt trong Pipeline của imblearn)
   - [ ] Bảng kết quả trong `A02_classifiers_s1_s2`
@@ -108,7 +108,7 @@
   - [x] Bắt đầu tải ngay ngày đầu (file vài GB) vào `data/raw/` (CSV 3,2 GB, 18.893.708 flow)
   - [x] Đọc bằng `data.scan_raw` (dùng chung với A2), không dùng `pd.read_csv` cho cả file
   - [x] `data.subsample_stratified`: khoảng 1 triệu flow, giữ toàn bộ lớp hiếm (loại tấn công nào có không quá 10.000 flow được giữ hết)
-  - [x] Ghi tỉ lệ trùng lặp (CIC-2018: 52,16% trên file gốc, 42,91% trên mẫu 1 triệu flow)
+  - [x] Ghi tỉ lệ trùng lặp (CIC-2018: 89,23% trên file gốc, 77,44% trên mẫu 1 triệu flow)
   - [x] `data/processed/cic2018.parquet` đúng schema chung; giao cho A ở mốc tuần 2
 - [x] **B2 · EDA bộ CIC-2018** · tuần 1 · 🔴 · R1 · A làm
   - [x] Notebook `B01_eda_cic2018`, cùng các mục như A3
@@ -180,7 +180,7 @@
 
 - [ ] **C1 · Chốt giao diện chung và bảng ánh xạ nhãn** · tuần 1 · 🔴 · R1
   - [x] Quy ước tên file và schema dữ liệu đã ghi trong `README.md` và `data/README.md`
-  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` (hiện còn là bản nháp)
+  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` · 15/12: đã chốt `label_mapping.yaml` (A4); `features.yaml` còn phần của A12 (`attacker_controllable`, `derived`) chờ kiểm tra định nghĩa cột dẫn xuất · đã chốt chuyển `DNS_QUERY_ID` sang `drop` (mã ngẫu nhiên làm khử trùng lặp bỏ sót bản trùng), chạy lại `make data`, `make splits`, notebook A01, B01
 - [ ] **C2 · Viết lý do chọn hai bộ dữ liệu** · tuần 2 · 🔴 · R1
   - [ ] Khoảng 0,5 trang trong chương Dữ liệu
 - [ ] **C3 · (Tuỳ chọn) Tấn công thích ứng nhắm cả hệ lai (mức 3)** · tuần 5 · 🟢 · R4
