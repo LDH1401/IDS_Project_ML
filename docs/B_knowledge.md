@@ -63,5 +63,15 @@
 - **Câu hỏi phản biện:** *Nếu `L4_DST_PORT` và `TTL` gây dịch chuyển nặng như vậy, sao không xoá bỏ luôn chúng?*
   - **Trả lời:** Có thí nghiệm **A10** (của Thành viên A) khảo sát việc bỏ từng nhóm shortcut (`ttl`, `port`, `l7`, `duration`). Tuy nhiên nếu bỏ quá nhiều đặc trưng hạ tầng, khả năng nhận diện trong mạng gốc giảm đi (ví dụ `recon` hay tấn công web dựa mạnh vào cổng đích), trong khi vẫn còn hàng loạt cột TCP/gói (`RETRANSMITTED_*`, `MIN_IP_PKT_LEN`) dịch chuyển do cấu hình phòng lab. Giải pháp căn cơ hơn là **hiệu chuẩn lại (re-calibrate)** hoặc **fine-tune trên chính traffic Benign của mạng đích**.
 
----
-*(Sẽ cập nhật tiếp phần Conformal & Thứ tự lọc B11/B13.)*
+## 8. Conformal Anomaly Detection (B11) & Thứ tự lọc Hệ lai (B13)
+- **Vì sao Conformal chỉ cần 1 dòng chia `(1 + #{s_i >= s(x)}) / (n + 1)` lại bảo đảm được `FPR ≤ α`?**
+  - Vì tập `cal` và tập `Benign` trong `test` đều là các mẫu ngẫu nhiên rút từ cùng một phân phối chuẩn (tính hoán vị — *exchangeability*). Do đó thứ hạng điểm của một flow Benign mới rơi đều từ `1` đến `n+1`, xác suất nó lọt vào top $\alpha$ lớn nhất không vượt quá $\alpha$.
+- **Tại sao cộng thêm `1` vào tử và mẫu trong công thức p-value?**
+  - Để tránh `p-value = 0` khi gặp một điểm cao hơn toàn bộ tập `cal`, và đảm bảo bất đẳng thức $\mathbb{P}(p \le \alpha) \le \alpha$ chặt chẽ về mặt toán học với mẫu hữu hạn.
+- **Tại sao B13 chứng minh `combine` (Phân loại trước) hơn hẳn `combine_filter_first` (Lọc bất thường trước)?**
+  - `combine_filter_first` biến Tầng 1 thành cổng chặn nối tiếp: bất kỳ flow tấn công đã biết nào có điểm bất thường chưa vượt ngưỡng `α = 1%` đều bị xoá thành `Benign` trước khi kịp tới `XGBoost`, khiến DR tụt từ **`99,89% → 22,29%`** (UNSW) và **`97,76% → 16,94%`** (CIC).
+- **Câu hỏi phản biện:** *Tại sao trên `b11_conformal-s1-s2.csv`, ở một vài điểm nhỏ (ví dụ `unsw S2 lof α=0,01`), `actual_fpr = 0,0105` hơi nhỉnh hơn `0,01` một chút (0,05%)?*
+  - **Trả lời:** Bảo đảm Conformal là bảo đảm theo **kỳ vọng (expected coverage)** trên các lần lấy mẫu ngẫu nhiên `cal`/`test` hữu hạn (ở đây $n_{\text{cal}} \approx 96\text{k}$ hoặc $23\text{k}$), nên từng tập test đơn lẻ có dao động lấy mẫu rất nhỏ cỡ $\pm 0,05\%$ là hoàn toàn đúng lý thuyết (khác hẳn sự sụp đổ hàng chục lần ở S4!).
+- **Tóm tắt phạm vi đã làm vs còn chờ Thành viên A:**
+  - Đã hoàn thành 100% phần độc lập của B: **B5, B6, B7, B8, B9, B10, B11, B13**.
+  - Còn chờ A để làm tiếp sau: **B12** (cần flow đối kháng từ A12), đối chiếu **A9 SHAP** ở cuối `B04` (nếu cần), và cùng ghép **B15/B16** (tổng kết & slide/báo cáo).
