@@ -1,0 +1,89 @@
+"""Kiểm tra bộ phát hiện bất thường (B5) và Conformal p-value (B11)."""
+import numpy as np
+import pytest
+from helpers import make_flows
+from sklearn.exceptions import NotFittedError
+from sklearn.utils.validation import check_is_fitted
+
+from src import config, conformal, preprocessing
+from src.models import anomaly
+
+
+def test_kmeans_detector_khoang_cach_euclid():
+    det = anomaly.KMeansDetector(n_clusters=2, random_state=0)
+    with pytest.raises(NotFittedError):
+        check_is_fitted(det)
+
+    X_train = np.array([[0.0, 0.0], [0.0, 0.0], [10.0, 0.0], [10.0, 0.0]], dtype=float)
+    det.fit(X_train)
+    X_test = np.array([[0.0, 0.0], [3.0, 4.0], [10.0, 2.0]], dtype=float)
+    # score_samples trả về −khoảng cách tới tâm gần nhất
+    np.testing.assert_allclose(det.score_samples(X_test), [0.0, -5.0, -2.0], atol=1e-5)
+    np.testing.assert_allclose(anomaly.anomaly_score(det, X_test), [0.0, 5.0, 2.0], atol=1e-5)
+
+
+@pytest.mark.parametrize("name", anomaly.MODEL_NAMES)
+def test_make_detector_fit_va_cham_diem_ngoai_lai(name):
+    df = make_flows(350, seed=42, n_duplicates=0)
+    cols = preprocessing.feature_columns(df)
+    benign = df[df[config.LABEL_BIN] == 0][cols].reset_index(drop=True)
+    X_train = benign.iloc[:200]
+    X_normal = benign.iloc[200:]
+
+    # Tạo điểm ngoại lai cực đoan (gấp 10.000 lần lưu lượng bình thường)
+    X_outlier = X_normal.copy()
+    X_outlier["IN_BYTES"] = 1e9
+    X_outlier["OUT_BYTES"] = 1e9
+    X_outlier["IN_PKTS"] = 1e6
+    X_outlier["FLOW_DURATION_MILLISECONDS"] = 4_294_000
+
+    det = anomaly.make_detector(name, seed=config.RANDOM_STATE)
+    with pytest.raises(NotFittedError):
+        check_is_fitted(det)
+
+    det.fit(X_train)
+    s_norm = anomaly.anomaly_score(det, X_normal)
+    s_out = anomaly.anomaly_score(det, X_outlier)
+
+    assert s_norm.shape == (len(X_normal),)
+    assert s_out.shape == (len(X_outlier),)
+    assert np.isfinite(s_norm).all() and np.isfinite(s_out).all()
+    assert float(np.median(s_out)) > float(np.median(s_norm))
+
+
+def test_make_detector_ten_la_bao_loi():
+    with pytest.raises(ValueError):
+        anomaly.make_detector("unknown_detector")
+
+
+def test_conformal_pvalues_va_alert():
+    cal = np.array([1.0, 2.0, 2.0, 5.0])       # n = 4
+    test = np.array([0.5, 2.0, 3.0, 6.0])
+    # p(x) = (1 + #{s_i >= s(x)}) / (n + 1):
+    # 0.5 -> (1 + 4)/5 = 1.0
+    # 2.0 -> (1 + 3)/5 = 0.8
+    # 3.0 -> (1 + 1)/5 = 0.4
+    # 6.0 -> (1 + 0)/5 = 0.2
+    p = conformal.conformal_pvalues(cal, test)
+    np.testing.assert_allclose(p, [1.0, 0.8, 0.4, 0.2])
+
+    assert conformal.alert(p, alpha=0.2).tolist() == [False, False, False, True]
+    assert conformal.alert(p, alpha=0.4).tolist() == [False, False, True, True]
+
+
+def test_conformal_dam_bao_fpr_khi_cung_phan_phoi():
+    rng = np.random.default_rng(123)
+    cal = rng.normal(size=5_000)
+    test = rng.normal(size=5_000)
+    p = conformal.conformal_pvalues(cal, test)
+    fpr = float(conformal.alert(p, alpha=0.01).mean())
+    assert fpr <= 0.02
+
+
+def test_conformal_dau_vao_sai_bao_loi():
+    with pytest.raises(ValueError):
+        conformal.conformal_pvalues([], [1.0])
+    with pytest.raises(ValueError):
+        conformal.conformal_pvalues([1.0, np.nan], [1.0])
+    with pytest.raises(ValueError):
+        conformal.alert([0.01], alpha=0.0)
