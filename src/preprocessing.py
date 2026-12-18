@@ -37,7 +37,8 @@ SELECT_METHODS = ("mi", "rf")
 
 # Giá trị của cột phân loại chiếm dưới 0,01% số dòng train được gộp vào một cột chung
 # "<cột>_infrequent_sklearn"; giá trị chưa gặp lúc train cũng rơi vào cột này. Không dùng ngưỡng 0,1%:
-# ở CIC-2018, mọi flow Bot có L7_PROTO 131, giá trị chỉ chiếm 0,09% train S2, sẽ bị gộp mất.
+# nhiều mã gắn với một họ nằm giữa hai ngưỡng, ví dụ ở CIC-2018, L7_PROTO 127 chỉ chiếm 0,057% train S2
+# nhưng 80% số flow có mã này thuộc họ other.
 RARE_MIN_FREQUENCY = 1e-4
 
 # select_k: điểm của từng cột tính trên tối đa từng này dòng train, lấy mẫu phân tầng theo nhãn

@@ -53,15 +53,16 @@
   - [x] Test trong `tests/test_preprocessing.py` chạy qua (không còn bị bỏ qua)
   - [x] Giao cho B ở mốc tuần 1 để làm B5: dùng `build_preprocessor(kind="distance")`, không dùng `select_k` (bộ phát hiện bất thường fit không có nhãn)
 - [x] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
-  - [x] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM (chọn XGBoost; SVM là Nyström + LinearSVC; mặc định `class_weight="balanced"`, NB và XGBoost nhận trọng số tương đương qua `LabelEncodedClassifier`; Pipeline của imblearn để A7 chèn bước lấy mẫu)
+  - [x] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM (chọn XGBoost; SVM là Nyström + LinearSVC; mặc định lúc đầu `class_weight="balanced"`, A7 đổi thành không xử lý `classifiers.DEFAULT_IMBALANCE = "none"`; NB và XGBoost nhận trọng số tương đương qua `LabelEncodedClassifier`; Pipeline của imblearn để A7 chèn bước lấy mẫu)
   - [x] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95% (1 − P(Benign); SVM dùng `decision_function`). `predict_with_score` dự đoán theo khúc 100.000 dòng
   - [x] SVM, KNN: đổi lấy mẫu train ngẫu nhiên sang phân tầng (TODO trong `scripts/03_run_classifiers.py`) · `data.sample_stratified`: họ có không quá 1.000 dòng giữ hết, họ lớn hơn được ít nhất 1.000 dòng
   - [x] `make classify`: dự đoán lưu vào `results/preds/`, nhật ký vào `results/logs/experiments_A.csv` · chạy riêng kịch bản: `make classify SCENARIOS="S1 S2"` (28 lượt, 48 phút trên máy 4 nhân)
-  - [x] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp) · tốt nhất ở S2: UNSW là XGBoost (macro-F1 0,594); CIC-2018 là KNN (0,758). Trọng số `balanced` làm FPR ở CIC-2018 tăng vọt (XGBoost 11,5%, báo nhầm Benign DNS thành Infilteration): chuyển cho A7
+  - [x] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp) · tốt nhất ở S2: UNSW là XGBoost (macro-F1 0,594); CIC-2018 là KNN (0,758). Trọng số `balanced` làm FPR ở CIC-2018 tăng vọt (XGBoost 11,5%, báo nhầm Benign DNS thành Infilteration): chuyển cho A7 · đây là số của lần chạy đầu; A7 đổi sang `none` và chạy lại S1, S2 (ý 3 của A7)
   - [x] Giao code cho B ở mốc tuần 2 để chạy S3, S4 và hệ lai: `make classify SCENARIOS="S3 S4"` (`S3` là mọi `S3-<họ>`); hệ lai đọc `results/preds/{bộ}_{kịch bản}_xgb.parquet`
-- [ ] **A7 · Xử lý mất cân bằng** · tuần 2 · 🔴 · R2
-  - [ ] So sánh `class_weight`, undersample Benign, SMOTE (đặt trong Pipeline của imblearn)
-  - [ ] Bảng kết quả trong `A02_classifiers_s1_s2`
+- [x] **A7 · Xử lý mất cân bằng** · tuần 2 · 🔴 · R2
+  - [x] So sánh `class_weight`, undersample Benign, SMOTE (đặt trong Pipeline của imblearn) · undersample: Benign còn bằng tổng số dòng tấn công; SMOTE: mỗi họ tấn công lên ít nhất số dòng Benign / số họ tấn công · `make imbalance`: 7 mô hình × 4 cách (thêm `none`) ở S2 cả hai bộ, 54 lượt, 50 phút
+  - [x] Bảng kết quả trong `A02_classifiers_s1_s2` (mục 3, nhận xét ở ý 5) · không xử lý (`none`) tốt nhất: XGBoost macro-F1 0,581 và 0,769, FPR 0,49% và 0,15%; `class_weight` làm FPR của XGBoost ở CIC-2018 lên 11,46%. Chọn `none` làm mặc định
+  - [x] Đổi mặc định sang `"none"` (`classifiers.DEFAULT_IMBALANCE`, `make_classifier` và `scripts/03_run_classifiers.py` dùng chung), chạy lại `make classify SCENARIOS="S1 S2"` (28 lượt, 36 phút); cập nhật mục 1, 2 và nhận xét A6 trong A02 · S2 trùng hàng `none` của A7; ở S2 XGBoost đứng đầu cả hai bộ (macro-F1 0,581 và 0,769); ở CIC-2018 S1 giờ cao hơn S2 ở 6/7 mô hình (lần chạy `class_weight` thì thấp hơn, do báo nhầm flow Benign DNS trùng với flow "other")
 - [ ] **A8 · Tuning mô hình tốt nhất** · tuần 3 · 🟡 · R2
   - [ ] `classifiers.tune`: Optuna, Stratified 5-fold, tối ưu macro-F1
   - [ ] Ghi tham số vào nhật ký bằng `tracking.log_experiment`
@@ -206,8 +207,8 @@ Cả nhóm viết chung trên [Google Docs](https://docs.google.com/document/d/1
 
 - [ ] **Chương 1. Giới thiệu:** vấn đề, mục tiêu, câu hỏi nghiên cứu RQ1–RQ4 · viết: chung
 - [x] **Chương 2. Dữ liệu:** hai bộ dữ liệu, lý do chọn, làm sạch, EDA, ánh xạ nhãn · viết: B (A viết phần UNSW) · review: A · A viết cả chương vào file Word ngày 07/12, chờ review
-- [ ] **Chương 3. Phương pháp:** tiền xử lý, bộ phân loại, bộ phát hiện bất thường, hệ lai · viết: A (tiền xử lý, bộ phân loại), B (bộ bất thường, hệ lai) · review chéo · đã viết mục 3.6 (kịch bản, cách chia, thước đo) ngày 07/12
-- [ ] **Chương 4. Kết quả S1–S4:** bảng chính, biểu đồ sụt giảm · viết: B · review: A · đã viết mục 4.1 cho các bước dữ liệu ngày 07/12
+- [ ] **Chương 3. Phương pháp:** tiền xử lý, bộ phân loại, bộ phát hiện bất thường, hệ lai · viết: A (tiền xử lý, bộ phân loại), B (bộ bất thường, hệ lai) · review chéo · đã viết mục 3.6 (kịch bản, cách chia, thước đo) ngày 07/12; mục 3.2 (tiền xử lý) và 3.3 (bộ phân loại, Bảng 3.1) ngày 18/12, còn chờ kết quả A7, A8
+- [ ] **Chương 4. Kết quả S1–S4:** bảng chính, biểu đồ sụt giảm · viết: B · review: A · đã viết mục 4.1 cho các bước dữ liệu ngày 07/12 · 18/12: điền S1, S2 của bảy bộ phân loại vào Bảng 4.1, thêm Bảng 4.2 và Hình 4.1 (so sánh ở S2, mục 4.2), viết mục 4.4 cho bộ phân loại (Hình 4.3); bảng S3, S4 và hình sụt giảm đổi số thành Bảng 4.3, 4.4 và Hình 4.2
 - [ ] **Chương 5. Phân tích lỗi:** confusion matrix, SHAP, shortcut, case study, dịch chuyển · viết: A (SHAP, shortcut, case study), B (confusion matrix, dịch chuyển) · review chéo
 - [ ] **Chương 6. Mở rộng:** tấn công đối kháng, phòng vệ, conformal · viết: A (đối kháng), B (conformal, mức 2) · review chéo
 - [ ] **Chương 7. Kết luận, hạn chế:** trả lời RQ1–RQ4, hạn chế, hướng phát triển · viết: chung
