@@ -19,5 +19,10 @@
   - Trên UNSW, bỏ trùng lặp làm **toàn bộ 7 mô hình có giám sát giảm 10–16 điểm % Macro-F1** (`xgb`: `0,695 → 0,594`), và **`ocsvm` giảm 59,2 điểm % DR** (`77,1% → 17,9%`).
   - Hình nên đưa lên slide/báo cáo: `results/figures/b6_s1-vs-s2.png` và `b6_s1-vs-s2-by-family.png`.
 
+## Lưu ý cho phần Hệ lai 2 tầng (B7 — nền cho Slide 4 & Slide 8)
+- **Con số vàng để giải thích cơ chế đánh đổi:** Trên S1/S2, ghép thêm `iforest` + Conformal (`α = 0,01`) vào sau `xgb` luôn giữ `DR(hybrid) >= DR(xgb)` và chỉ làm **FPR tăng thêm đúng `+0,77%` đến `+0,95%`** (nằm gọn dưới mức cam kết `1%`!).
+- **Cảnh báo trung thực về `xgb` trên CIC-2018:** Do A6 dùng `class_weight="balanced"`, riêng `xgb` trên CIC S2 đã có FPR nền là **`11,01%`** (báo nhầm Benign DNS thành *Infilteration*) → hệ lai tăng thành `11,95%`. Nếu người nghe hỏi tại sao FPR hệ lai trên CIC tới ~12%, phải giải thích ngay đó là **11,0% từ `xgb` Tầng 2**, Tầng 1 của B chỉ góp **+0,94%**!
+- Hình tham khảo: `results/figures/b7_hybrid-vs-clf.png`.
+
 ---
-*(Sẽ tiếp tục cập nhật cho Slide 6, 7, 8, 10, 13 sau các mốc B7, B8/B9, B10, B11/B13.)*
+*(Sẽ tiếp tục cập nhật Slide 6, 7, 8, 10, 13 sau các mốc B8/B9, B10, B11/B13.)*

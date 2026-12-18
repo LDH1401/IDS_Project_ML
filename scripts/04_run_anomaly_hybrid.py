@@ -13,35 +13,43 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import conformal, config, evaluate, preprocessing, splits, tracking  # noqa: E402
 from src.models import anomaly, hybrid  # noqa: E402
 
-BEST_CLASSIFIER = "xgb"    # TODO (B7): chốt mô hình tốt nhất sau mốc M2
+BEST_CLASSIFIER = "xgb"
 HYBRID_DETECTOR = "iforest"
 ALPHA = 0.01               # FPR tối đa do bộ phát hiện bất thường thêm vào
 
 
-def run(dataset: str, scenario: str, detector_name: str, skip_hybrid: bool = False) -> None:
+def run(dataset: str, scenario: str, detector_name: str,
+        skip_hybrid: bool = False, hybrid_only: bool = False) -> None:
     parts = splits.load_scenario(dataset, scenario)
     train, cal, test = parts["train"], parts["cal"], parts["test"]
-    benign_train = train[train[config.LABEL_BIN] == 0]
+    det_path = tracking.pred_path(dataset, scenario, detector_name)
 
-    cols = preprocessing.feature_columns(benign_train)
-    detector = anomaly.make_detector(detector_name)
-    detector.fit(benign_train[cols])
-    pvalues = conformal.conformal_pvalues(
-        anomaly.anomaly_score(detector, cal[cols]),
-        anomaly.anomaly_score(detector, test[cols]),
-    )
-
-    # Bộ phát hiện bất thường đứng một mình: nhãn nhị phân
-    is_alert = conformal.alert(pvalues, ALPHA).astype(int)
-    tracking.save_preds(
-        dataset, scenario, detector_name, test[config.ID_COL],
-        test[config.LABEL_BIN], is_alert, 1 - pvalues,
-    )
-    metrics = evaluate.evaluate(test[config.LABEL_BIN], is_alert, 1 - pvalues)
-    tracking.log_experiment(
-        "B", "B5", dataset, scenario, detector_name,
-        params={"alpha": ALPHA}, metrics=metrics,
-    )
+    if hybrid_only and det_path.exists():
+        saved = tracking.load_preds(dataset, scenario, detector_name).set_index(config.ID_COL)
+        saved = saved.loc[test[config.ID_COL]]
+        pvalues = 1.0 - saved["score"].to_numpy()
+        metrics = evaluate.evaluate(test[config.LABEL_BIN], saved["y_pred"], saved["score"])
+    else:
+        benign_train = train[train[config.LABEL_BIN] == 0]
+        cols = preprocessing.feature_columns(benign_train)
+        detector = anomaly.make_detector(detector_name)
+        detector.fit(benign_train[cols])
+        pvalues = conformal.conformal_pvalues(
+            anomaly.anomaly_score(detector, cal[cols]),
+            anomaly.anomaly_score(detector, test[cols]),
+        )
+        # Bộ phát hiện bất thường đứng một mình: nhãn nhị phân
+        is_alert = conformal.alert(pvalues, ALPHA).astype(int)
+        tracking.save_preds(
+            dataset, scenario, detector_name, test[config.ID_COL],
+            test[config.LABEL_BIN], is_alert, 1 - pvalues,
+        )
+        metrics = evaluate.evaluate(test[config.LABEL_BIN], is_alert, 1 - pvalues)
+        tracking.log_experiment(
+            "B", "B5", dataset, scenario, detector_name,
+            params={"alpha": ALPHA}, metrics=metrics,
+        )
+        del benign_train, detector
 
     # Hệ lai: phân loại trước, bất thường sau
     if detector_name == HYBRID_DETECTOR and not skip_hybrid:
@@ -66,7 +74,7 @@ def run(dataset: str, scenario: str, detector_name: str, skip_hybrid: bool = Fal
             )
 
     print(f"{dataset} {scenario} {detector_name}: DR={metrics['detection_rate']:.4f}, FPR={metrics['fpr']:.4f}")
-    del parts, train, cal, test, benign_train, detector, pvalues
+    del parts, train, cal, test, pvalues
     gc.collect()
 
 
@@ -83,6 +91,7 @@ def main() -> None:
     parser.add_argument("--scenarios", nargs="+", default=None, help="ví dụ S1 S2, hoặc S3 cho mọi S3-<họ> (mặc định: tất cả)")
     parser.add_argument("--detectors", nargs="+", choices=anomaly.MODEL_NAMES, default=list(anomaly.MODEL_NAMES))
     parser.add_argument("--skip-hybrid", action="store_true", help="Chỉ chạy bộ phát hiện bất thường (B5)")
+    parser.add_argument("--hybrid-only", action="store_true", help="Tái sử dụng điểm detector đã lưu (nếu có) để chạy nhanh hệ lai (B7)")
     args = parser.parse_args()
     datasets = config.DATASETS if args.dataset == "all" else [args.dataset]
     plan = {ds: select_scenarios(splits.available_scenarios(ds), args.scenarios) for ds in datasets}
@@ -92,7 +101,7 @@ def main() -> None:
     for dataset, scenarios in plan.items():
         for scenario in scenarios:
             for detector_name in args.detectors:
-                run(dataset, scenario, detector_name, skip_hybrid=args.skip_hybrid)
+                run(dataset, scenario, detector_name, skip_hybrid=args.skip_hybrid, hybrid_only=args.hybrid_only)
 
 
 if __name__ == "__main__":
