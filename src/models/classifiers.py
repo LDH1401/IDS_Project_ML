@@ -7,6 +7,7 @@ Cách dùng (A6):
     model.fit(train[cols], train["label_family"])
     y_pred, score = predict_with_score(model, test[cols])  # score: điểm "là tấn công"
 Đặc trưng sau tiền xử lý (SHAP, A9): preprocessor(model).transform(X); mô hình đã fit: model[-1].
+Tuning (A8): study = tune("xgb", X, y); make_classifier("xgb", params=study.best_params).
 """
 from __future__ import annotations
 
@@ -27,10 +28,16 @@ NYSTROEM_COMPONENTS = 500             # svm: số chiều của phép xấp xỉ
 PREDICT_CHUNK_ROWS = 100_000          # predict_with_score: số dòng mỗi lượt
 SAMPLER_STEP = "sample"               # tên bước lấy mẫu trong Pipeline (undersample, smote)
 SMOTE_K_NEIGHBORS = 5                 # SMOTE: số láng giềng cùng lớp dùng để nội suy
+XGB_PARAMS = {"n_estimators": 300, "learning_rate": 0.1, "max_depth": 8}   # tham số của A6
+TUNE_SPLITS = 5                       # tune: số fold của Stratified K-fold
+TUNABLE_MODELS = ("xgb",)             # mô hình có không gian tìm kiếm trong tune (_suggest)
+# params của make_classifier đặt vào bước "model" của Pipeline; xgb, nb được bọc trong LabelEncodedClassifier
+_PARAM_PREFIX = {"nb": "estimator__", "xgb": "estimator__"}
 
 
-def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = config.RANDOM_STATE):
-    """Trả về Pipeline CHƯA fit: tiền xử lý + (bước lấy mẫu) + mô hình.  (A6, A7)
+def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = config.RANDOM_STATE,
+                    params: dict | None = None):
+    """Trả về Pipeline CHƯA fit: tiền xử lý + (bước lấy mẫu) + mô hình.  (A6, A7, A8)
 
     Các bước: các bước của preprocessing.build_preprocessor ("columns"; kind="tree" cho dt, rf, xgb,
     kind="distance" cho lr, nb, knn, svm và cho mọi mô hình khi imbalance="smote"), bước SAMPLER_STEP nếu
@@ -46,7 +53,9 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
         svm  Nystroem (xấp xỉ kernel RBF, NYSTROEM_COMPONENTS chiều) + LinearSVC; chỉ train trên tập con
              (xem scripts/03_run_classifiers.py)
         rf   RandomForestClassifier, 100 cây
-        xgb  XGBClassifier (hist), 300 vòng, learning_rate=0.1, max_depth=8
+        xgb  XGBClassifier (hist), XGB_PARAMS: 300 vòng, learning_rate=0.1, max_depth=8
+    params: ghi đè tham số của mô hình, đặt tên như ở mô hình gốc, ví dụ {"max_depth": 6} cho xgb (tham số
+        tìm được bằng tune, A8). svm gồm hai bước nên ghi cả tên bước: {"svc__C": 0.5}.
 
     imbalance:
         "none"          không xử lý. Là mặc định (DEFAULT_IMBALANCE): A7 so sánh bốn cách ở S2 và chọn cách
@@ -80,7 +89,11 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
     if imbalance in ("undersample", "smote"):
         steps.append((SAMPLER_STEP, _sampler(imbalance, seed)))
     class_weight = "balanced" if imbalance == "class_weight" else None
-    return Pipeline([*steps, ("model", _estimator(name, class_weight, seed))])
+    model = Pipeline([*steps, ("model", _estimator(name, class_weight, seed))])
+    if params:
+        prefix = f"model__{_PARAM_PREFIX.get(name, '')}"
+        model.set_params(**{prefix + key: value for key, value in params.items()})
+    return model
 
 
 def preprocessor(model):
@@ -169,9 +182,55 @@ def predict_with_score(model, X, chunk_rows: int = PREDICT_CHUNK_ROWS) -> tuple[
     return np.concatenate(preds), np.concatenate(scores)
 
 
-def tune(name: str, X, y, n_trials: int = 50, seed: int = config.RANDOM_STATE) -> dict:
-    """Optuna + Stratified 5-fold, tối ưu macro-F1. Trả về tham số tốt nhất.  (A8)"""
-    raise NotImplementedError("A8: tune")
+def tune(name: str, X, y, n_trials: int = 50, seed: int = config.RANDOM_STATE, n_splits: int = TUNE_SPLITS,
+         imbalance: str = DEFAULT_IMBALANCE, callbacks=None):
+    """Tìm tham số bằng Optuna, chấm bằng macro-F1 trung bình của Stratified K-fold trên (X, y).  (A8)
+
+    Trả về optuna.Study: study.best_params là tham số tốt nhất (đưa vào make_classifier(name, params=...)),
+    study.best_value là macro-F1 kiểm định chéo của nó, study.trials_dataframe() là bảng các lượt thử.
+
+    - Chỉ dùng dữ liệu truyền vào (tập train): tập test không tham gia chọn tham số.
+    - Mọi lượt thử dùng chung các fold (chia một lần theo seed), nên điểm của các lượt so được với nhau.
+      macro-F1 tính như evaluate.evaluate: trung bình F1 của các họ có trong fold kiểm định.
+    - Lượt thử đầu tiên là tham số mặc định của make_classifier (A6), làm mốc để so: study.trials[0].
+    - Bộ lấy mẫu TPE có seed nên chạy lại cho cùng kết quả. MedianPruner dừng sớm lượt thử có macro-F1
+      trung bình các fold đã chạy thấp hơn trung vị của các lượt trước ở cùng fold (từ fold thứ hai, sau 5
+      lượt đầu).
+    - Không gian tìm kiếm: _suggest. Hiện chỉ có xgb (TUNABLE_MODELS), mô hình tốt nhất ở S2 (A02 mục 1).
+    callbacks: truyền cho study.optimize, ví dụ để in tiến độ.
+    """
+    if name not in TUNABLE_MODELS:
+        raise ValueError(f"tune chỉ hỗ trợ {TUNABLE_MODELS}, nhận {name!r}")
+    if n_trials < 1:
+        raise ValueError(f"n_trials phải ≥ 1, nhận {n_trials}")
+    import optuna
+    from sklearn.metrics import f1_score
+    from sklearn.model_selection import StratifiedKFold
+
+    y = np.asarray(y)
+    folds = list(StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed).split(X, y))
+
+    def objective(trial):
+        params = _suggest(trial, name)
+        scores = []
+        for step, (fit_idx, val_idx) in enumerate(folds):
+            model = make_classifier(name, imbalance=imbalance, seed=seed, params=params)
+            model.fit(X.iloc[fit_idx], y[fit_idx])
+            y_val = y[val_idx]
+            scores.append(float(f1_score(y_val, model.predict(X.iloc[val_idx]), labels=np.unique(y_val),
+                                         average="macro", zero_division=0)))
+            trial.report(float(np.mean(scores)), step)
+            if trial.should_prune():
+                raise optuna.TrialPruned()
+        trial.set_user_attr("fold_macro_f1", scores)
+        return float(np.mean(scores))
+
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed),
+                                pruner=optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=1))
+    study.enqueue_trial(_DEFAULT_TRIAL[name])
+    study.optimize(objective, n_trials=n_trials, callbacks=callbacks)
+    return study
 
 
 class LabelEncodedClassifier(ClassifierMixin, BaseEstimator):
@@ -208,6 +267,27 @@ class LabelEncodedClassifier(ClassifierMixin, BaseEstimator):
     def predict_proba(self, X):
         check_is_fitted(self)
         return self.estimator_.predict_proba(X)
+
+
+# Lượt thử đầu tiên của tune: đúng tham số của make_classifier. Tham số không có trong XGB_PARAMS lấy giá trị
+# mặc định của XGBoost (min_child_weight, subsample, colsample_bytree, reg_lambda đều là 1).
+_DEFAULT_TRIAL = {"xgb": {**XGB_PARAMS, "min_child_weight": 1.0, "subsample": 1.0, "colsample_bytree": 1.0,
+                          "reg_lambda": 1.0}}
+
+
+def _suggest(trial, name: str) -> dict:
+    """Không gian tìm kiếm của tune. Khoảng của mỗi tham số chứa giá trị mặc định (_DEFAULT_TRIAL)."""
+    if name == "xgb":
+        return {
+            "n_estimators": trial.suggest_int("n_estimators", 100, 600, step=50),
+            "learning_rate": trial.suggest_float("learning_rate", 0.02, 0.3, log=True),
+            "max_depth": trial.suggest_int("max_depth", 3, 12),
+            "min_child_weight": trial.suggest_float("min_child_weight", 0.5, 20.0, log=True),
+            "subsample": trial.suggest_float("subsample", 0.5, 1.0),
+            "colsample_bytree": trial.suggest_float("colsample_bytree", 0.5, 1.0),
+            "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True),
+        }
+    raise ValueError(f"chưa có không gian tìm kiếm cho {name!r}")
 
 
 def _benign_label(classes):
@@ -268,5 +348,5 @@ def _estimator(name: str, class_weight: str | None, seed: int):
         return RandomForestClassifier(n_estimators=100, class_weight=class_weight, n_jobs=-1, random_state=seed)
     from xgboost import XGBClassifier
     return LabelEncodedClassifier(
-        XGBClassifier(n_estimators=300, learning_rate=0.1, max_depth=8, tree_method="hist", random_state=seed),
+        XGBClassifier(**XGB_PARAMS, tree_method="hist", random_state=seed),
         class_weight=class_weight)

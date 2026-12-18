@@ -63,9 +63,9 @@
   - [x] So sánh `class_weight`, undersample Benign, SMOTE (đặt trong Pipeline của imblearn) · undersample: Benign còn bằng tổng số dòng tấn công; SMOTE: mỗi họ tấn công lên ít nhất số dòng Benign / số họ tấn công · `make imbalance`: 7 mô hình × 4 cách (thêm `none`) ở S2 cả hai bộ, 54 lượt, 50 phút
   - [x] Bảng kết quả trong `A02_classifiers_s1_s2` (mục 3, nhận xét ở ý 5) · không xử lý (`none`) tốt nhất: XGBoost macro-F1 0,581 và 0,769, FPR 0,49% và 0,15%; `class_weight` làm FPR của XGBoost ở CIC-2018 lên 11,46%. Chọn `none` làm mặc định
   - [x] Đổi mặc định sang `"none"` (`classifiers.DEFAULT_IMBALANCE`, `make_classifier` và `scripts/03_run_classifiers.py` dùng chung), chạy lại `make classify SCENARIOS="S1 S2"` (28 lượt, 36 phút); cập nhật mục 1, 2 và nhận xét A6 trong A02 · S2 trùng hàng `none` của A7; ở S2 XGBoost đứng đầu cả hai bộ (macro-F1 0,581 và 0,769); ở CIC-2018 S1 giờ cao hơn S2 ở 6/7 mô hình (lần chạy `class_weight` thì thấp hơn, do báo nhầm flow Benign DNS trùng với flow "other")
-- [ ] **A8 · Tuning mô hình tốt nhất** · tuần 3 · 🟡 · R2
-  - [ ] `classifiers.tune`: Optuna, Stratified 5-fold, tối ưu macro-F1
-  - [ ] Ghi tham số vào nhật ký bằng `tracking.log_experiment`
+- [x] **A8 · Tuning mô hình tốt nhất** · tuần 3 · 🟡 · R2
+  - [x] `classifiers.tune`: Optuna, Stratified 5-fold, tối ưu macro-F1 · tune XGBoost (`make_classifier(..., params=...)`), bộ lấy mẫu TPE, MedianPruner, lượt đầu là tham số mặc định · `make tune` (`scripts/03_tune_classifier.py`): S2 cả hai bộ, 40 lượt trên mẫu phân tầng 60.000 dòng train, rồi train lại trên toàn bộ train và đánh giá trên test; 3 giờ 9 phút
+  - [x] Ghi tham số vào nhật ký bằng `tracking.log_experiment` (task `A8`, tham số tốt nhất ở `params.tuned`); bảng các lượt thử ở `results/logs/a8_trials-<bộ>.csv`; kết quả ở mục 4 và ý 6 của `A02_classifiers_s1_s2` · macro-F1 test: UNSW 0,581 → 0,593 (DR 94,40% → 93,61%), CIC-2018 0,769 → 0,767 (không lợi) · chưa đổi tham số mặc định; dự đoán lưu riêng `xgb-tuned`
 - [ ] **A9 · SHAP** · tuần 3–4 · 🔴 · R3
   - [ ] `explain.shap_values`
   - [ ] Beeswarm cho mô hình tốt nhất ở S1 (tuần 3)
