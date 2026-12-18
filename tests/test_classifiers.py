@@ -1,4 +1,4 @@
-"""Kiểm tra bộ phân loại (A6, A7): 7 mô hình, điểm "là tấn công", dự đoán theo khúc, bước lấy mẫu."""
+"""Kiểm tra bộ phân loại (A6–A8): 7 mô hình, điểm "là tấn công", dự đoán theo khúc, bước lấy mẫu, tuning."""
 import pickle
 
 import numpy as np
@@ -6,7 +6,8 @@ import pandas as pd
 import pytest
 from helpers import make_flows
 from sklearn.base import clone
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import f1_score, roc_auc_score
+from sklearn.model_selection import StratifiedKFold
 
 from src import config, preprocessing
 from src.models import classifiers
@@ -225,3 +226,59 @@ def test_clone_va_pickle_khi_lay_mau(fitted_sampling, flows, name, imbalance):
     restored = pickle.loads(pickle.dumps(model))                       # hàm chọn số mẫu là hàm cấp module
     np.testing.assert_allclose(classifiers.attack_score(restored, test[cols]),
                                classifiers.attack_score(model, test[cols]))
+
+
+def test_params_ghi_de_tham_so_mo_hinh():
+    model = classifiers.make_classifier("xgb", params={"max_depth": 3, "learning_rate": 0.05})
+    assert (model[-1].estimator.max_depth, model[-1].estimator.learning_rate) == (3, 0.05)
+    assert classifiers.make_classifier("xgb")[-1].estimator.max_depth == classifiers.XGB_PARAMS["max_depth"]
+    assert classifiers.make_classifier("rf", params={"n_estimators": 10})[-1].n_estimators == 10
+    assert classifiers.make_classifier("nb", params={"var_smoothing": 1e-3})[-1].estimator.var_smoothing == 1e-3
+    assert classifiers.make_classifier("svm", params={"svc__C": 0.5})[-1].named_steps["svc"].C == 0.5
+
+
+def test_luot_thu_mac_dinh_giong_make_classifier(flows):
+    # Tham số ghi rõ ở lượt thử đầu của tune phải cho đúng mô hình mặc định của A6
+    train, test, cols = flows
+    y = train[config.LABEL_FAMILY]
+    default = classifiers.make_classifier("xgb").fit(train[cols], y)
+    explicit = classifiers.make_classifier("xgb", params=classifiers._DEFAULT_TRIAL["xgb"]).fit(train[cols], y)
+    np.testing.assert_array_equal(explicit.predict_proba(test[cols]), default.predict_proba(test[cols]))
+
+
+@pytest.fixture(scope="module")
+def study(flows):
+    train, _, cols = flows
+    return classifiers.tune("xgb", train[cols], train[config.LABEL_FAMILY], n_trials=4, n_splits=3)
+
+
+def test_tune_luot_dau_la_mac_dinh_va_cham_bang_macro_f1(study, flows):
+    train, _, cols = flows
+    X, y = train[cols], train[config.LABEL_FAMILY].to_numpy()
+    assert len(study.trials) == 4
+    assert study.trials[0].params == classifiers._DEFAULT_TRIAL["xgb"]
+    assert set(study.best_params) == set(classifiers._DEFAULT_TRIAL["xgb"])
+    assert study.best_value == max(t.value for t in study.trials if t.value is not None)
+    # macro-F1 của lượt đầu: tính tay trên cùng các fold
+    scores = []
+    for fit_idx, val_idx in StratifiedKFold(n_splits=3, shuffle=True, random_state=config.RANDOM_STATE).split(X, y):
+        model = classifiers.make_classifier("xgb").fit(X.iloc[fit_idx], y[fit_idx])
+        scores.append(f1_score(y[val_idx], model.predict(X.iloc[val_idx]), average="macro",
+                               labels=np.unique(y[val_idx])))
+    np.testing.assert_allclose(study.trials[0].user_attrs["fold_macro_f1"], scores)
+    assert study.trials[0].value == pytest.approx(np.mean(scores))
+
+
+def test_tune_lap_lai_duoc(study, flows):
+    train, _, cols = flows
+    again = classifiers.tune("xgb", train[cols], train[config.LABEL_FAMILY], n_trials=4, n_splits=3)
+    assert [t.params for t in again.trials] == [t.params for t in study.trials]
+    assert [t.value for t in again.trials] == [t.value for t in study.trials]
+
+
+def test_tune_tham_so_sai(flows):
+    train, _, cols = flows
+    with pytest.raises(ValueError, match="tune"):
+        classifiers.tune("rf", train[cols], train[config.LABEL_FAMILY])
+    with pytest.raises(ValueError, match="n_trials"):
+        classifiers.tune("xgb", train[cols], train[config.LABEL_FAMILY], n_trials=0)
