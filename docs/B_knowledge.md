@@ -33,5 +33,13 @@
 - **Hỏi:** *Tại sao không dùng Accuracy để đánh giá mô hình IDS?*
   - **Trả lời:** Vì UNSW có tới **96,02% Benign**; một mô hình đoán 100% là Benign vẫn đạt 96% Accuracy nhưng hoàn toàn vô dụng. Ta phải dùng `Macro-F1` (đánh giá công bằng các họ hiếm), `Detection Rate`, `FPR`, `PR-AUC` và `FPR@DR95%`.
 
+## 5. Hệ lai 2 tầng — Phân loại trước, Bất thường sau (B7)
+- **Vì sao đặt Tầng 2 (XGBoost) chạy TRƯỚC Tầng 1 (Isolation Forest), không làm ngược lại?**
+  - Khi đặt Tầng 2 trước, mọi tấn công đã biết được gọi **đúng tên họ** (`dos`, `exploit-web`...), Tầng 1 chỉ kiểm tra lại những flow bị Tầng 2 đoán là `Benign` để cứu zero-day bằng nhãn `"unknown"`. Nhờ vậy $\text{DR}_{\text{hybrid}} \ge \text{DR}_{\text{clf}}$ **luôn đúng về mặt toán học**, không bao giờ làm rơi tấn công đã biết như cách "lọc bất thường trước" (sẽ kiểm chứng ở B13).
+- **Nhãn `"unknown"` được tính điểm ra sao?**
+  - Được tính là **1 cảnh báo** (nằm trong `detection_rate` nếu là tấn công, nằm trong `fpr` nếu là Benign), nhưng **không tính là 1 lớp** khi tính `macro_f1` (đoán `unknown` cho `dos` là sai tên họ trong `macro_f1`, nên `macro_f1` của hệ lai trên S1/S2 giảm cực nhẹ `~0,001`).
+- **Câu hỏi phản biện:** *Tại sao ở CIC-2018 S2, `FPR_hybrid` lên tới 11,95%? Tầng 1 bị hỏng Conformal à?*
+  - **Trả lời:** Không! Tầng 1 chỉ cộng thêm đúng **+0,94%** (`11,01% → 11,95%`), hoàn toàn nằm trong bảo đảm $\alpha = 1\%$. Con số `11,01%` nền là do `XGBoost` với `class_weight="balanced"` (A6) đẩy mạnh trọng số cho lớp hiếm `other`/*Infilteration* nên đoán nhầm nhiều Benign DNS thành tấn công.
+
 ---
-*(Sẽ cập nhật tiếp phần Hệ lai B7, S3/S4 & CM B8–B9, Dịch chuyển B10, Conformal & Thứ tự lọc B11/B13.)*
+*(Sẽ cập nhật tiếp phần S3/S4 & CM B8–B9, Dịch chuyển B10, Conformal & Thứ tự lọc B11/B13.)*

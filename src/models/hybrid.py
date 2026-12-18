@@ -9,6 +9,20 @@ import numpy as np
 from src import config
 
 
+def _validate_hybrid_inputs(clf_pred, anomaly_pvalue, alpha: float) -> tuple[np.ndarray, np.ndarray]:
+    if not 0 < alpha <= 1:
+        raise ValueError(f"alpha phải trong (0, 1], nhận được {alpha}")
+    pred = np.asarray(clf_pred)
+    pval = np.asarray(anomaly_pvalue, dtype=float)
+    if pred.ndim != 1 or pval.ndim != 1 or pred.shape != pval.shape:
+        raise ValueError(
+            f"clf_pred và anomaly_pvalue phải là mảng 1 chiều cùng độ dài, nhận được {pred.shape} và {pval.shape}"
+        )
+    if np.isnan(pval).any():
+        raise ValueError("anomaly_pvalue không được chứa giá trị NaN")
+    return pred, pval
+
+
 def combine(clf_pred: np.ndarray, anomaly_pvalue: np.ndarray, alpha: float = 0.01,
             benign_label=config.BENIGN, unknown_label=config.UNKNOWN) -> np.ndarray:
     """Quy tắc của hệ lai.  (B7)
@@ -19,7 +33,15 @@ def combine(clf_pred: np.ndarray, anomaly_pvalue: np.ndarray, alpha: float = 0.0
     Bộ phát hiện bất thường chỉ THÊM cảnh báo, không bao giờ xoá cảnh báo của bộ phân loại.
     Ở S4 (nhãn nhị phân): gọi với benign_label=0, unknown_label=1.
     """
-    raise NotImplementedError("B7: combine")
+    pred, pval = _validate_hybrid_inputs(clf_pred, anomaly_pvalue, alpha)
+    if pred.dtype.kind in "biuf" and isinstance(unknown_label, (int, np.integer)):
+        out = pred.copy()
+    else:
+        out = pred.astype(object, copy=True)
+
+    rescue_mask = (pred == benign_label) & (pval <= alpha)
+    out[rescue_mask] = unknown_label
+    return out
 
 
 def combine_filter_first(clf_pred: np.ndarray, anomaly_pvalue: np.ndarray, alpha: float = 0.01,

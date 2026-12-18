@@ -27,6 +27,10 @@
 ### 3.4 Đặt ngưỡng bằng Conformal Anomaly Detection *(tóm tắt công thức dùng ở Chương 3, phân tích sâu ở Chương 6)*
 - Công thức p-value: $p(x) = \frac{1 + \#\{s_i \in \text{cal} : s_i \ge s(x)\}}{n + 1}$. Cảnh báo khi $p(x) \le \alpha$ ($\alpha = 0{,}01$).
 
+### 3.5 Kiến trúc Hệ lai 2 tầng (B7)
+- **Thứ tự xử lý:** Tầng 2 (`XGBoost`) phân loại trước $\rightarrow$ chỉ những flow được Tầng 2 gán `Benign` mới đi qua Tầng 1 (`Isolation Forest` + Conformal $\alpha = 0{,}01$). Nếu $p(x) \le \alpha$, gắn nhãn cảnh báo `"unknown"` (nghi ngờ zero-day).
+- **Tính chất:** Bảo toàn 100% cảnh báo có tên của Tầng 2 ($\text{DR}_{\text{hybrid}} \ge \text{DR}_{\text{clf}}$), chỉ đánh đổi tối đa $\alpha = 1\%$ FPR ở tầng 1 khi cùng phân phối.
+
 ---
 
 ## Chương 4 · Kết quả thực nghiệm (S1–S4) *(B viết chính)*
@@ -40,12 +44,13 @@
   - Trên **UNSW**, toàn bộ 7 mô hình có giám sát sụt `0,10–0,16` điểm Macro-F1 từ S1 → S2 (`xgb`: `0,6954 → 0,5942`, `rf`: `0,6934 → 0,5651`); mô hình không giám sát `ocsvm` tụt **59,24 điểm % DR** (`77,09% → 17,85%`).
   - Trên **CIC-2018**, vì `class_weight="balanced"` kết hợp trùng lặp `Benign` DNS khiến bộ phân loại S1 báo nhầm mạnh (`xgb` S1 FPR = 31,0%), nên sang S2 FPR giảm xuống `11,5%` và Macro-F1 tăng `0,6428 → 0,7296`; trong khi đó 4 bộ B5 tăng mạnh `PR-AUC` (`iforest` `0,6986 → 0,8108`) nhờ tập `Benign` sạch trùng lặp.
 
-### 4.3 Kết quả 4 bộ phát hiện bất thường trên S2 (B5)
-- **Hình chèn:** `results/figures/b5_detectors-s2.png`, `results/figures/b5_alert-rate-by-family.png`, `results/figures/b5_score-by-family.png`.
-- **Bảng số liệu nguồn:** `results/metrics/b5_anomaly-s1-s2.csv`.
+### 4.3 Kết quả 4 bộ phát hiện bất thường và Hệ lai trên S1/S2 (B5, B7)
+- **Hình chèn:** `results/figures/b5_detectors-s2.png`, `results/figures/b5_alert-rate-by-family.png`, `results/figures/b5_score-by-family.png`, `results/figures/b7_hybrid-vs-clf.png`.
+- **Bảng số liệu nguồn:** `results/metrics/b5_anomaly-s1-s2.csv`, `results/metrics/b7_hybrid-s1-s2.csv`.
 - **Ý chính cần viết:**
-  - Cả 4 mô hình giữ vững `FPR ≈ 1,0%` (`0,96%–1,05%`) ở S1 lẫn S2.
+  - Cả 4 mô hình B5 giữ vững `FPR ≈ 1,0%` (`0,96%–1,05%`) ở S1 lẫn S2.
   - Khả năng phát hiện phân hoá theo họ tấn công (`bruteforce` CIC đạt `85,21%`, `bot-backdoor` UNSW đạt `72,88%`, `recon` UNSW đạt `56,92%`, nhưng `other`/*Infilteration* CIC chỉ `1,08%` vì chồng lấn hoàn toàn với Benign).
+  - Khi ghép hệ lai trên S1/S2 (B7), `DR` tăng nhẹ (`99,84% → 99,89%` ở UNSW S2, `97,73% → 97,76%` ở CIC S2) và `FPR` chỉ tăng đúng `+0,77%` đến `+0,95%`.
 
 ---
-*(Các mục **3.5 Hệ lai**, **4.4 Kết quả S3 & S4**, **5.x Confusion Matrix & Dịch chuyển phân phối**, **6.x Conformal & B13** sẽ được điền tiếp ngay sau các mốc B7–B13.)*
+*(Các mục **4.4 Kết quả S3 & S4**, **5.x Confusion Matrix & Dịch chuyển phân phối**, **6.x Conformal & B13** sẽ được điền tiếp ngay sau các mốc B8–B13.)*
