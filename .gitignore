@@ -2,9 +2,10 @@
 data/*
 !data/README.md
 
-# Kết quả nặng: dự đoán và mô hình đã train
+# Kết quả nặng: dự đoán, mô hình đã train, giá trị SHAP
 results/preds/
 results/models/
+results/shap/
 
 # Python
 __pycache__/

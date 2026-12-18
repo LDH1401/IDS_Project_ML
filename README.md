@@ -27,7 +27,7 @@ Bài tập lớn Machine Learning. Câu hỏi trung tâm: **Accuracy 99% có th�
 ├── scripts/            01 → 06: chạy toàn bộ quy trình không cần notebook
 ├── notebooks/          A01–A04 (A), B01–B05 (B), C01 tổng hợp (B)
 ├── tests/              kiểm tra tự động: rò rỉ dữ liệu, ràng buộc tấn công, quy ước tên
-├── results/            preds/, models/ (KHÔNG lên Git); metrics/, figures/, logs/ (có lên Git)
+├── results/            preds/, models/, shap/ (KHÔNG lên Git); metrics/, figures/, logs/ (có lên Git)
 ├── docs/               kế hoạch, phân công, sơ đồ
 ├── report/
 └── slides/
@@ -58,6 +58,7 @@ make splits     # bước 2: tạo S1–S4 → data/splits/          (B4)
 make classify   # bước 3: bộ phân loại                     (A6–A8)
 make imbalance  # so sánh cách xử lý mất cân bằng ở S2     (A7)
 make tune       # tune XGBoost ở S2 bằng Optuna             (A8)
+make shap       # giá trị SHAP của XGBoost ở S1, S4        (A9)
 make anomaly    # bước 4: bộ phát hiện bất thường, hệ lai   (B5, B7, B8, B11)
 make attack     # bước 5: tấn công đối kháng               (A12, A13, B12)
 make report     # bước 6: bảng và hình chính                (B15)

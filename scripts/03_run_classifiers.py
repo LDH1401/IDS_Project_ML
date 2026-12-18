@@ -35,11 +35,6 @@ MAX_TRAIN_ROWS = {"svm": 50_000, "knn": 100_000}
 SUBSAMPLE_MIN_PER_CLASS = 1_000
 
 
-def target_col(scenario: str) -> str:
-    """S4 so sánh hai mạng khác nhau nên dùng nhãn nhị phân; các kịch bản khác dùng họ tấn công."""
-    return config.LABEL_BIN if scenario == "S4" else config.LABEL_FAMILY
-
-
 def select_scenarios(available: list[str], wanted: list[str] | None) -> list[str]:
     """Lọc kịch bản theo tên đầy đủ hoặc tiền tố: "S3" khớp mọi "S3-<họ>". wanted rỗng: giữ tất cả."""
     if not wanted:
@@ -70,7 +65,7 @@ def run(dataset: str, scenario: str, model_names: list[str], imbalances: list[st
     parts = splits.load_scenario(dataset, scenario)
     train, test = parts["train"], parts["test"]
     del parts                                     # tập cal không dùng ở bước này
-    y = target_col(scenario)
+    y = classifiers.target_col(scenario)
     cols = preprocessing.feature_columns(train)
     for model_name in model_names:
         fit_on = training_rows(train, model_name)

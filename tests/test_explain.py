@@ -1,0 +1,171 @@
+"""Kiểm tra phần giải thích mô hình (A9): SHAP theo cột gốc, hướng "là tấn công", lưu và đọc lại."""
+import numpy as np
+import pandas as pd
+import pytest
+from helpers import make_flows
+
+from src import config, explain, preprocessing
+from src.models import classifiers
+
+
+def _flows(seed=0):
+    """Dữ liệu giả có tín hiệu: flow tấn công có MIN_TTL = 254, Benign có MIN_TTL = 62. 600 dòng train, 200 test."""
+    df = make_flows(800, seed=seed, n_duplicates=0)
+    attack = df[config.LABEL_BIN] == 1
+    df.loc[attack, "MIN_TTL"] = 254
+    df.loc[~attack, "MIN_TTL"] = 62
+    return df.iloc[:600], df.iloc[600:]
+
+
+@pytest.fixture(scope="module")
+def flows():
+    train, test = _flows()
+    return train, test, preprocessing.feature_columns(train)
+
+
+@pytest.fixture(scope="module")
+def fitted(flows):
+    """xgb nhiều lớp (label_family), xgb nhị phân (label_bin), dt nhiều lớp (đầu ra là xác suất)."""
+    train, _, cols = flows
+    return {
+        "xgb": classifiers.make_classifier("xgb").fit(train[cols], train[config.LABEL_FAMILY]),
+        "xgb-bin": classifiers.make_classifier("xgb").fit(train[cols], train[config.LABEL_BIN]),
+        "dt": classifiers.make_classifier("dt").fit(train[cols], train[config.LABEL_FAMILY]),
+    }
+
+
+def _margin(model, X):
+    Z = classifiers.preprocessor(model).transform(X)
+    return model[-1].estimator_.predict(Z, output_margin=True)
+
+
+def test_shap_theo_cot_goc_cong_ra_dau_ra_tho(fitted, flows):
+    _, test, cols = flows
+    X = test[cols]
+    expl = explain.shap_values(fitted["xgb"], X)
+    classes = fitted["xgb"].classes_
+    assert expl.feature_names == cols
+    assert expl.values.shape == (len(X), len(cols), len(classes))
+    assert expl.output_names == [str(c) for c in classes]
+    np.testing.assert_array_equal(expl.data, X.to_numpy(dtype=float))
+    total = expl.base_values + expl.values.sum(axis=1)
+    np.testing.assert_allclose(total, _margin(fitted["xgb"], X), atol=1e-4)
+
+    binary = explain.shap_values(fitted["xgb-bin"], X)
+    assert binary.values.shape == (len(X), len(cols)) and binary.output_names is None
+    np.testing.assert_allclose(binary.base_values + binary.values.sum(axis=1), _margin(fitted["xgb-bin"], X),
+                               atol=1e-4)
+
+
+def test_cot_one_hot_duoc_cong_lai(fitted, flows):
+    import shap
+
+    _, test, cols = flows
+    model = fitted["xgb-bin"]
+    Z = classifiers.preprocessor(model).transform(test[cols])
+    onehot = [c for c in Z.columns if c.startswith("L7_PROTO_")]
+    assert len(onehot) >= 2                                   # có one-hot thật để cộng
+    raw = shap.TreeExplainer(model[-1].estimator_)(Z)
+    expected = raw.values[:, [Z.columns.get_loc(c) for c in onehot]].sum(axis=1)
+    expl = explain.shap_values(model, test[cols])
+    np.testing.assert_allclose(expl.values[:, cols.index("L7_PROTO")], expected, rtol=1e-6, atol=1e-7)
+
+
+def test_attack_shap_huong_tan_cong(fitted, flows):
+    _, test, cols = flows
+    X = test[cols]
+    binary = explain.shap_values(fitted["xgb-bin"], X)
+    assert explain.attack_shap(binary) is binary              # nhị phân: giữ nguyên
+
+    multi = explain.shap_values(fitted["xgb"], X)
+    attack = explain.attack_shap(multi)
+    i = multi.output_names.index(config.BENIGN)
+    np.testing.assert_array_equal(attack.values, -multi.values[:, :, i])
+    np.testing.assert_array_equal(attack.base_values, -multi.base_values[:, i])
+    assert attack.feature_names == cols
+
+    # Cây của sklearn: đầu ra là xác suất, nên 1 + base + tổng = attack_score = 1 - P(Benign)
+    dt = explain.attack_shap(explain.shap_values(fitted["dt"], X))
+    np.testing.assert_allclose(1 + dt.base_values + dt.values.sum(axis=1),
+                               classifiers.attack_score(fitted["dt"], X), atol=1e-6)
+
+
+def test_dac_trung_tin_hieu_dung_dau_va_dung_dau_bang(fitted, flows):
+    _, test, cols = flows
+    is_attack = test[config.LABEL_BIN].to_numpy() == 1
+    for name in ("xgb", "xgb-bin"):
+        attack = explain.attack_shap(explain.shap_values(fitted[name], test[cols]))
+        assert explain.importance(attack).index[0] == "MIN_TTL"
+        ttl = attack.values[:, cols.index("MIN_TTL")]
+        assert ttl[is_attack].mean() > 0 > ttl[~is_attack].mean()    # TTL 254 đẩy về phía tấn công
+
+
+def test_importance_nhieu_lop_la_bang(fitted, flows):
+    _, test, cols = flows
+    table = explain.importance(explain.shap_values(fitted["xgb"], test[cols]))
+    assert list(table.columns) == [str(c) for c in fitted["xgb"].classes_]
+    assert sorted(table.index) == sorted(cols)
+    assert table.sum(axis=1).is_monotonic_decreasing
+
+
+def test_qua_max_samples_thi_bao_loi(fitted, flows):
+    _, test, cols = flows
+    with pytest.raises(ValueError, match="max_samples"):
+        explain.shap_values(fitted["xgb"], test[cols], max_samples=10)
+
+
+def test_luu_va_doc_lai(fitted, flows, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "SHAP_DIR", tmp_path)
+    _, test, cols = flows
+    for name in ("xgb", "xgb-bin"):
+        expl = explain.shap_values(fitted[name], test[cols])
+        meta = pd.DataFrame({config.ID_COL: test[config.ID_COL].to_numpy(),
+                             config.LABEL_FAMILY: test[config.LABEL_FAMILY].astype("category").to_numpy(),
+                             "score": np.linspace(0, 1, len(test))})
+        path = explain.save_shap(expl, meta, "unsw", "S1", name)
+        assert path == tmp_path / f"unsw_S1_{name}.npz"
+        got, got_meta = explain.load_shap("unsw", "S1", name)
+        np.testing.assert_allclose(got.values, expl.values, rtol=1e-6, atol=1e-6)
+        np.testing.assert_array_equal(got.base_values, expl.base_values)
+        np.testing.assert_array_equal(got.data, expl.data)
+        assert got.feature_names == cols and got.output_names == expl.output_names
+        assert list(got_meta.columns) == list(meta.columns)
+        assert got_meta[config.LABEL_FAMILY].tolist() == meta[config.LABEL_FAMILY].astype(str).tolist()
+        np.testing.assert_array_equal(got_meta[config.ID_COL], meta[config.ID_COL])
+    with pytest.raises(ValueError, match="dòng"):
+        explain.save_shap(expl, meta.iloc[:5], "unsw", "S1", "xgb")
+    with pytest.raises(ValueError):
+        explain.shap_path("unsw", "S1", "xgb_tuned")          # dấu gạch dưới chỉ để ngăn cách các phần
+
+
+def test_ve_beeswarm(fitted, flows):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    _, test, cols = flows
+    attack = explain.attack_shap(explain.shap_values(fitted["xgb"], test[cols]))
+    fig, ax = plt.subplots()
+    explain.plot_beeswarm(attack, ax, max_display=5)
+    ticks = [t.get_text() for t in ax.get_yticklabels()]
+    assert ticks[0] == f"{len(cols) - 4} đặc trưng còn lại"      # hàng dưới cùng gộp các cột còn lại
+    assert ticks[-1] == "MIN_TTL"                                 # quan trọng nhất ở trên cùng
+    assert ax.get_xlabel().startswith("SHAP")
+    plt.close(fig)
+
+
+def test_beeswarm_theo_thu_tu_cho_truoc(fitted, flows):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    _, test, cols = flows
+    attack = explain.attack_shap(explain.shap_values(fitted["xgb"], test[cols]))
+    fig, ax = plt.subplots()
+    explain.plot_beeswarm(attack, ax, max_display=4, order=["PROTOCOL", "MIN_TTL"])
+    ticks = [t.get_text() for t in ax.get_yticklabels()][::-1]          # từ trên xuống
+    assert ticks[:2] == ["PROTOCOL", "MIN_TTL"]
+    assert ticks[2] == explain.importance(attack).drop(["PROTOCOL", "MIN_TTL"]).index[0]
+    with pytest.raises(ValueError, match="order"):
+        explain.plot_beeswarm(attack, ax, order=["KHONG_CO"])
+    plt.close(fig)

@@ -282,3 +282,9 @@ def test_tune_tham_so_sai(flows):
         classifiers.tune("rf", train[cols], train[config.LABEL_FAMILY])
     with pytest.raises(ValueError, match="n_trials"):
         classifiers.tune("xgb", train[cols], train[config.LABEL_FAMILY], n_trials=0)
+
+
+def test_cot_nhan_theo_kich_ban():
+    assert classifiers.target_col("S4") == config.LABEL_BIN                 # S4: hai mạng khác nhau, nhãn nhị phân
+    for scenario in ("S1", "S2", "S3-dos"):
+        assert classifiers.target_col(scenario) == config.LABEL_FAMILY
