@@ -1,0 +1,37 @@
+# Sổ tay kiến thức thuyết trình & phản biện cho Thành viên B (`B_knowledge`)
+
+> Tài liệu tích luỹ xuyên suốt các bước B5 → B13 để bạn nắm chắc bản chất, hiểu code mình viết và tự tin trả lời mọi câu hỏi phản biện của giảng viên (kể cả phần giao thoa với A).
+
+---
+
+## 1. Nền tảng dữ liệu & 39 đặc trưng NetFlow v2 (liên quan mật thiết tới B)
+- **Vì sao dùng 39 đặc trưng thay vì 43?**
+  - Bỏ `IPV4_SRC_ADDR`, `IPV4_DST_ADDR` (tránh học thuộc IP lab — rò rỉ dữ liệu).
+  - Bỏ `L4_SRC_PORT` (cổng nguồn ngẫu nhiên theo phiên).
+  - Bỏ `DNS_QUERY_ID` (chốt ở C1: mã truy vấn DNS ngẫu nhiên làm 2 flow DNS giống hệt nhau bị coi là khác nhau, khiến khử trùng lặp ở S2/S3/S4 bị sót tới 63,1% trên CIC-2018).
+- **2 “lối tắt” (shortcuts) lớn nhất cần nhớ:**
+  1. `MIN_TTL` / `MAX_TTL`: Ở UNSW Benign có TTL=31; ở CIC Benign có TTL=0/128 còn tấn công hay có TTL=63/127. Mô hình học mẹo này đạt điểm cao ở S1/S2 nhưng sẽ **sụp đổ ở S4**.
+  2. `FLOW_DURATION_MILLISECONDS`: Nhiều giá trị ~4,29 triệu ms thực chất là **lỗi tràn số uint32** ($2^{32}/1000$), không phải thời lượng thật.
+
+## 2. Bộ phát hiện bất thường — Tầng 1 (B5)
+- **Nguyên tắc sống còn:** Chỉ fit trên **80% flow `Benign`** của tập `train`. **Tuyệt đối không** cho Tầng 1 nhìn flow tấn công hay 20% `cal`.
+- **Tại sao phải dùng `kind="distance"` (`log1p` + `StandardScaler` + one-hot)?**
+  - Các cột byte/gói lệch đuôi cực mạnh (từ vài chục byte tới hàng trăm triệu byte). Nếu không lấy `log1p` và chuẩn hoá, `KMeansDetector`, `LOF` và `OCSVM` sẽ bị cột `IN_BYTES` nuốt chửng mọi đặc trưng khác.
+- **Tại sao `ocsvm` dùng `Nystroem + SGDOneClassSVM` và `lof` dùng `_SubsampleScoreWrapper`?**
+  - `OneClassSVM` chuẩn và `LOF` có độ phức tạp bậc 2–3 theo số dòng train; trên ~400.000 flow Benign sẽ treo máy hoặc tràn RAM. Xấp xỉ `Nystroem` (300 thành phần RBF) + `SGDOneClassSVM` chạy tuyến tính $O(n)$, còn `LOF` fit trên 10.000 mẫu Benign xác định rồi chấm điểm theo lô 25.000 dòng.
+- **Quy ước dấu điểm bất thường (`anomaly_score`):**
+  - `sklearn` quy ước `score_samples` **càng cao càng bình thường**. Code của B đổi dấu (`-score_samples`) để điểm **càng cao càng bất thường**.
+
+## 3. Ảnh hưởng của trùng lặp — S1 vs S2 (B6)
+- **Bẫy học thuật:** S1 chia ngẫu nhiên khi còn trùng lặp → 69%–77% dữ liệu lặp lại → test gặp lại bản sao y hệt từ train → kết quả đẹp giả tạo.
+- **Điểm tinh tế giữa Supervised vs Unsupervised trên CIC-2018:**
+  - Tại sao ở CIC-2018 `iforest` S2 (`PR-AUC = 0,8108`) lại cao hơn S1 (`0,6986`)? Vì Tầng 1 chỉ học trên `Benign`: khi bỏ `DNS_QUERY_ID` và khử trùng lặp, các cụm Benign DNS lặp hàng trăm nghìn lần không còn làm lệch phân phối chuẩn và ngưỡng hiệu chuẩn nữa.
+
+## 4. Bộ câu hỏi phản biện mẫu (cập nhật dần)
+- **Hỏi:** *Tại sao `iforest` ở S2 UNSW chỉ bắt được 22,3% tấn công, CIC-2018 chỉ 16,9%? Có phải mô hình quá tệ?*
+  - **Trả lời:** Không. Thứ nhất, ta đang ép `FPR ≤ 1%` trên Traffic bình thường (`cal`) — một ngưỡng cực khắt khe để không làm đội SOC bị ngập báo động giả. Thứ hai, `PR-AUC` của `iforest` trên CIC đạt **0,8108** và bắt riêng `bruteforce` tới **85,21%**; DR tổng thấp vì tập test bị chi phối bởi `dos` (16,7%) và `Infilteration` (chỉ 1,08% vì hành vi giống hệt Benign). Thứ ba, trong kiến trúc **hệ lai 2 tầng**, Tầng 1 không thay thế Tầng 2 mà chỉ là lớp lưới an toàn phía sau để bắt thêm các ca **zero-day** mà Tầng 2 bỏ lọt.
+- **Hỏi:** *Tại sao không dùng Accuracy để đánh giá mô hình IDS?*
+  - **Trả lời:** Vì UNSW có tới **96,02% Benign**; một mô hình đoán 100% là Benign vẫn đạt 96% Accuracy nhưng hoàn toàn vô dụng. Ta phải dùng `Macro-F1` (đánh giá công bằng các họ hiếm), `Detection Rate`, `FPR`, `PR-AUC` và `FPR@DR95%`.
+
+---
+*(Sẽ cập nhật tiếp phần Hệ lai B7, S3/S4 & CM B8–B9, Dịch chuyển B10, Conformal & Thứ tự lọc B11/B13.)*

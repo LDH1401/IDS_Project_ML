@@ -1,0 +1,23 @@
+# Ghi chú quan trọng cho Slide (Thành viên B)
+
+> Tài liệu này được cập nhật tăng dần sau từng mốc B5 → B13 để giữ lại những con số “đắt” nhất, bẫy cần tránh và thông điệp chính cho **6 slide của B** (Slide 3, 6, 7, 8, 10, 13) + 4 slide chung (1, 2, 14, 15).
+
+---
+
+## Slide 2 (Chung) & Slide 3 (B · Dữ liệu và lý do chọn 2 bộ NetFlow chuẩn hoá)
+- **Con số gây ấn tượng ngay lập tức:**
+  - Bộ gốc rất lớn & lệch cực mạnh: `NF-UNSW-NB15-v2` (2,39 triệu flow, chỉ 3,98% tấn công) và `NF-CSE-CIC-IDS2018-v2` (18,89 triệu flow → subsample phân tầng còn 1 triệu flow, giữ 100% các lớp hiếm như SQL Injection 432 flow).
+  - **Phát hiện C1 (`DNS_QUERY_ID`):** Chỉ một mã truy vấn DNS ngẫu nhiên làm S2 trước đó bị lọt trùng! Khi bỏ `DNS_QUERY_ID` (còn **39 đặc trưng**), tỉ lệ trùng lặp thật lộ ra: **UNSW 69,38%**, **CIC-2018 gốc 89,23%** (trên mẫu 77,44%).
+  - **Điểm đắt để chuyển ý sang S1/S2 & S4:** Cả 2 bộ dùng chung 100% schema 39 cột NetFlow v2 (nên chạy được S4), nhưng **ngay cả traffic Benign của 2 mạng cũng khác hẳn nhau** (98% Benign UNSW có TTL=31; Benign CIC chủ yếu TTL=0 hoặc 128) + `FLOW_DURATION_MILLISECONDS` bị lỗi tràn số 32-bit (~4,29 triệu ms).
+
+## Nhắc nhở chung khi vẽ & nói về B5 (tầng không giám sát)
+- **Đừng để người nghe hiểu nhầm “Unsupervised yếu hơn Supervised”:**
+  - Khi đứng một mình ở ngưỡng cực gắt `FPR = 1%`, `iforest` chỉ đạt DR **22,3% (UNSW)** và **16,9% (CIC)** — nhưng **PR-AUC của `iforest` trên CIC đạt tới `0,8108`** và bắt riêng **`bruteforce` tới `85,21%`**!
+  - Lý do DR tổng thấp là vì tập test CIC S2 bị áp đảo bởi `dos` (14.607 flow) và `other` (*Infilteration*, 1.393 flow giống hệt Benign).
+  - Thông điệp slide: *Tầng 1 không sinh ra để thay thế Tầng 2, mà để **cứu những ca zero-day mà Tầng 2 bỏ sót** với chi phí báo động giả thêm tối đa 1%.*
+- **Điểm nhấn B6 (S1 vs S2):**
+  - Trên UNSW, bỏ trùng lặp làm **toàn bộ 7 mô hình có giám sát giảm 10–16 điểm % Macro-F1** (`xgb`: `0,695 → 0,594`), và **`ocsvm` giảm 59,2 điểm % DR** (`77,1% → 17,9%`).
+  - Hình nên đưa lên slide/báo cáo: `results/figures/b6_s1-vs-s2.png` và `b6_s1-vs-s2-by-family.png`.
+
+---
+*(Sẽ tiếp tục cập nhật cho Slide 6, 7, 8, 10, 13 sau các mốc B7, B8/B9, B10, B11/B13.)*

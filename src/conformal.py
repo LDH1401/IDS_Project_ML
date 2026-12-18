@@ -12,11 +12,25 @@ def conformal_pvalues(cal_scores: np.ndarray, test_scores: np.ndarray) -> np.nda
     """p(x) = (1 + #{s_i ≥ s(x)}) / (n + 1).  (B11)
 
     cal_scores: điểm bất thường của n flow Benign trong tập "cal" (càng cao càng bất thường).
-    Gợi ý: sắp xếp cal_scores rồi dùng np.searchsorted để tính nhanh cho hàng triệu flow.
+    Dùng np.searchsorted để tính nhanh O((n + m) log n) cho hàng triệu flow.
     """
-    raise NotImplementedError("B11: conformal_pvalues")
+    cal = np.asarray(cal_scores, dtype=float)
+    test = np.asarray(test_scores, dtype=float)
+    if cal.ndim != 1 or cal.size == 0:
+        raise ValueError(f"cal_scores phải là mảng 1 chiều khác rỗng, nhận được dạng {cal.shape}")
+    if test.ndim != 1:
+        raise ValueError(f"test_scores phải là mảng 1 chiều, nhận được dạng {test.shape}")
+    if np.isnan(cal).any() or np.isnan(test).any():
+        raise ValueError("cal_scores và test_scores không được chứa NaN")
+
+    cal_sorted = np.sort(cal)
+    n = len(cal_sorted)
+    n_ge = n - np.searchsorted(cal_sorted, test, side="left")
+    return (1.0 + n_ge) / (n + 1.0)
 
 
 def alert(pvalues: np.ndarray, alpha: float = 0.01) -> np.ndarray:
     """Mảng bool: True nếu p ≤ alpha (bị coi là bất thường).  (B11)"""
-    raise NotImplementedError("B11: alert")
+    if not 0 < alpha <= 1:
+        raise ValueError(f"alpha phải trong (0, 1], nhận được {alpha}")
+    return np.asarray(pvalues, dtype=float) <= alpha
