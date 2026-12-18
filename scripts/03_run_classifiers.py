@@ -24,9 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import config, data, evaluate, preprocessing, splits, tracking  # noqa: E402
 from src.models import classifiers  # noqa: E402
 
-# Cách xử lý mất cân bằng mặc định. "class_weight" là cấu hình đã chạy cho S1, S2 (A6); A7 so sánh và chọn "none"
-# (A02 mục 3, ý 5 của mục 5): đổi sang "none" khi chạy lại S1, S2.
-IMBALANCE = "class_weight"
+# Cách xử lý mất cân bằng mặc định: không xử lý ("none"). A6 chạy S1, S2 lần đầu với "class_weight"; A7 so sánh
+# bốn cách ở S2, chọn "none" (A02 mục 3, ý 5 của mục 5) rồi chạy lại S1, S2.
+IMBALANCE = classifiers.DEFAULT_IMBALANCE
 SAMPLING_STRATEGY = {"undersample": classifiers.undersample_strategy, "smote": classifiers.smote_strategy}
 # SVM và KNN không chạy nổi trên hàng triệu dòng: giới hạn số dòng train (kế hoạch mục 8.3).
 # Lấy mẫu phân tầng theo họ tấn công (data.sample_stratified): họ có không quá SUBSAMPLE_MIN_PER_CLASS dòng

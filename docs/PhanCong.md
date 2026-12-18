@@ -53,16 +53,16 @@
   - [x] Test trong `tests/test_preprocessing.py` chạy qua (không còn bị bỏ qua)
   - [x] Giao cho B ở mốc tuần 1 để làm B5: dùng `build_preprocessor(kind="distance")`, không dùng `select_k` (bộ phát hiện bất thường fit không có nhãn)
 - [x] **A6 · Bộ phân loại: 7 mô hình trên S1, S2, cả hai bộ** · tuần 2 · 🔴 · R2
-  - [x] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM (chọn XGBoost; SVM là Nyström + LinearSVC; mặc định `class_weight="balanced"`, NB và XGBoost nhận trọng số tương đương qua `LabelEncodedClassifier`; Pipeline của imblearn để A7 chèn bước lấy mẫu)
+  - [x] `classifiers.make_classifier`: LR, Naive Bayes, KNN, Decision Tree, SVM, Random Forest, XGBoost/LightGBM (chọn XGBoost; SVM là Nyström + LinearSVC; mặc định lúc đầu `class_weight="balanced"`, A7 đổi thành không xử lý `classifiers.DEFAULT_IMBALANCE = "none"`; NB và XGBoost nhận trọng số tương đương qua `LabelEncodedClassifier`; Pipeline của imblearn để A7 chèn bước lấy mẫu)
   - [x] `classifiers.attack_score`: điểm “là tấn công” cho PR-AUC và FPR tại DR 95% (1 − P(Benign); SVM dùng `decision_function`). `predict_with_score` dự đoán theo khúc 100.000 dòng
   - [x] SVM, KNN: đổi lấy mẫu train ngẫu nhiên sang phân tầng (TODO trong `scripts/03_run_classifiers.py`) · `data.sample_stratified`: họ có không quá 1.000 dòng giữ hết, họ lớn hơn được ít nhất 1.000 dòng
   - [x] `make classify`: dự đoán lưu vào `results/preds/`, nhật ký vào `results/logs/experiments_A.csv` · chạy riêng kịch bản: `make classify SCENARIOS="S1 S2"` (28 lượt, 48 phút trên máy 4 nhân)
-  - [x] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp) · tốt nhất ở S2: UNSW là XGBoost (macro-F1 0,594); CIC-2018 là KNN (0,758). Trọng số `balanced` làm FPR ở CIC-2018 tăng vọt (XGBoost 11,5%, báo nhầm Benign DNS thành Infilteration): chuyển cho A7
+  - [x] Notebook `A02_classifiers_s1_s2`: so sánh 7 mô hình (macro-F1, recall theo lớp) · tốt nhất ở S2: UNSW là XGBoost (macro-F1 0,594); CIC-2018 là KNN (0,758). Trọng số `balanced` làm FPR ở CIC-2018 tăng vọt (XGBoost 11,5%, báo nhầm Benign DNS thành Infilteration): chuyển cho A7 · đây là số của lần chạy đầu; A7 đổi sang `none` và chạy lại S1, S2 (ý 3 của A7)
   - [x] Giao code cho B ở mốc tuần 2 để chạy S3, S4 và hệ lai: `make classify SCENARIOS="S3 S4"` (`S3` là mọi `S3-<họ>`); hệ lai đọc `results/preds/{bộ}_{kịch bản}_xgb.parquet`
-- [ ] **A7 · Xử lý mất cân bằng** · tuần 2 · 🔴 · R2
+- [x] **A7 · Xử lý mất cân bằng** · tuần 2 · 🔴 · R2
   - [x] So sánh `class_weight`, undersample Benign, SMOTE (đặt trong Pipeline của imblearn) · undersample: Benign còn bằng tổng số dòng tấn công; SMOTE: mỗi họ tấn công lên ít nhất số dòng Benign / số họ tấn công · `make imbalance`: 7 mô hình × 4 cách (thêm `none`) ở S2 cả hai bộ, 54 lượt, 50 phút
   - [x] Bảng kết quả trong `A02_classifiers_s1_s2` (mục 3, nhận xét ở ý 5) · không xử lý (`none`) tốt nhất: XGBoost macro-F1 0,581 và 0,769, FPR 0,49% và 0,15%; `class_weight` làm FPR của XGBoost ở CIC-2018 lên 11,46%. Chọn `none` làm mặc định
-  - [ ] Đổi `IMBALANCE` trong `scripts/03_run_classifiers.py` sang `"none"`, chạy lại `make classify SCENARIOS="S1 S2"` (khoảng 50 phút); cập nhật mục 1, 2 và nhận xét A6 trong A02, chương 4 của báo cáo
+  - [x] Đổi mặc định sang `"none"` (`classifiers.DEFAULT_IMBALANCE`, `make_classifier` và `scripts/03_run_classifiers.py` dùng chung), chạy lại `make classify SCENARIOS="S1 S2"` (28 lượt, 36 phút); cập nhật mục 1, 2 và nhận xét A6 trong A02 · S2 trùng hàng `none` của A7; ở S2 XGBoost đứng đầu cả hai bộ (macro-F1 0,581 và 0,769); ở CIC-2018 S1 giờ cao hơn S2 ở 6/7 mô hình (lần chạy `class_weight` thì thấp hơn, do báo nhầm flow Benign DNS trùng với flow "other")
 - [ ] **A8 · Tuning mô hình tốt nhất** · tuần 3 · 🟡 · R2
   - [ ] `classifiers.tune`: Optuna, Stratified 5-fold, tối ưu macro-F1
   - [ ] Ghi tham số vào nhật ký bằng `tracking.log_experiment`

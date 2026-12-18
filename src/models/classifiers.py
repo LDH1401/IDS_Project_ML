@@ -21,6 +21,7 @@ from src import config, preprocessing
 
 MODEL_NAMES = ("lr", "nb", "knn", "dt", "svm", "rf", "xgb")
 IMBALANCE_OPTIONS = ("none", "class_weight", "undersample", "smote")
+DEFAULT_IMBALANCE = "none"            # A7 chọn (A02 mục 3); scripts/03_run_classifiers.py dùng cùng giá trị
 TREE_MODELS = ("dt", "rf", "xgb")     # kind="tree" (trừ khi smote); các mô hình còn lại dùng kind="distance"
 NYSTROEM_COMPONENTS = 500             # svm: số chiều của phép xấp xỉ kernel RBF
 PREDICT_CHUNK_ROWS = 100_000          # predict_with_score: số dòng mỗi lượt
@@ -28,7 +29,7 @@ SAMPLER_STEP = "sample"               # tên bước lấy mẫu trong Pipeline 
 SMOTE_K_NEIGHBORS = 5                 # SMOTE: số láng giềng cùng lớp dùng để nội suy
 
 
-def make_classifier(name: str, imbalance: str = "class_weight", seed: int = config.RANDOM_STATE):
+def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = config.RANDOM_STATE):
     """Trả về Pipeline CHƯA fit: tiền xử lý + (bước lấy mẫu) + mô hình.  (A6, A7)
 
     Các bước: các bước của preprocessing.build_preprocessor ("columns"; kind="tree" cho dt, rf, xgb,
@@ -48,7 +49,8 @@ def make_classifier(name: str, imbalance: str = "class_weight", seed: int = conf
         xgb  XGBClassifier (hist), 300 vòng, learning_rate=0.1, max_depth=8
 
     imbalance:
-        "none"          không xử lý.
+        "none"          không xử lý. Là mặc định (DEFAULT_IMBALANCE): A7 so sánh bốn cách ở S2 và chọn cách
+                        này (A02 mục 3); A6 chạy S1, S2 lần đầu với "class_weight".
         "class_weight"  trọng số lớp "balanced" = n / (số lớp × số dòng của lớp). XGBoost, GaussianNB không
                         có tham số class_weight nên nhận sample_weight tương đương (LabelEncodedClassifier);
                         với GaussianNB điều này nghĩa là xác suất tiên nghiệm đều nhau giữa các lớp.

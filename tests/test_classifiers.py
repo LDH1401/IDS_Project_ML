@@ -100,11 +100,12 @@ def test_class_weight_va_none():
               "svm": lambda m: m.named_steps["svc"].class_weight,
               "nb": lambda m: m.class_weight, "xgb": lambda m: m.class_weight}
     for name, get in weight.items():
-        assert get(classifiers.make_classifier(name)[-1]) == "balanced"
+        assert get(classifiers.make_classifier(name, imbalance="class_weight")[-1]) == "balanced"
+        assert get(classifiers.make_classifier(name)[-1]) is None      # mặc định: không xử lý (A7 chọn)
         for imbalance in ("none", *SAMPLING):                          # lấy mẫu thì không dùng trọng số lớp
             assert get(classifiers.make_classifier(name, imbalance=imbalance)[-1]) is None
     # KNN không có trọng số lớp: hai lựa chọn cho cùng một mô hình
-    assert (classifiers.make_classifier("knn")[-1].get_params()
+    assert (classifiers.make_classifier("knn", imbalance="class_weight")[-1].get_params()
             == classifiers.make_classifier("knn", imbalance="none")[-1].get_params())
 
 
