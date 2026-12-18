@@ -9,6 +9,11 @@ SHAP (A9), xem scripts/03_explain_shap.py:
     save_shap(expl, meta, "unsw", "S1", "xgb");  expl, meta = load_shap("unsw", "S1", "xgb")
 Loại bỏ shortcut (A10), xem scripts/03_shortcut_ablation.py:
     table = shortcut_ablation(train, {"S4": test}, target="label_bin", shap_rows=2_000, repeats=5)
+Case study (A11), xem scripts/03_case_study.py:
+    cases = worst_misses(y_true, y_pred, score, k=10, balanced=True)     # vị trí các ca bỏ sót tự tin nhất
+    identical_counts(train, test.iloc[cases], cols, by="label_family")  # bản sao trong train theo nhãn
+    pair = contrast_shap(expl, meta["label_family"])     # SHAP của log(P(họ thật) / P(Benign)) từng ca
+    plot_waterfall(pair, 0, ax)
 """
 from __future__ import annotations
 
@@ -80,6 +85,30 @@ def attack_shap(expl):
         raise ValueError(f"Không có lớp Benign trong output_names {names}")
     i = names.index(benign)
     return _shap().Explanation(values=-values[:, :, i], base_values=-np.asarray(expl.base_values)[:, i],
+                               data=expl.data, feature_names=expl.feature_names)
+
+
+def contrast_shap(expl, toward, against: str = config.BENIGN):
+    """SHAP của log(P(toward) / P(against)) cho mô hình nhiều lớp: hiệu SHAP của hai lớp.  (A11)
+
+    toward: tên một lớp, hoặc mỗi dòng một tên (ví dụ nhãn thật của từng ca bỏ sót). Với XGBoost nhiều lớp
+    (softmax), hiệu đầu ra thô của hai lớp đúng bằng log(P(toward) / P(against)), nên base_values + tổng values
+    cộng ra đúng tỉ số đó; dương là nghiêng về toward. Khác attack_shap (chỉ đầu ra của Benign): cho biết vì sao
+    against thắng một lớp cụ thể, kể cả khi điểm của các lớp khác cũng thay đổi. Với cây của sklearn (đầu ra là
+    xác suất) đó là hiệu hai xác suất.
+    """
+    values = np.asarray(expl.values)
+    if values.ndim != 3:
+        raise ValueError("contrast_shap cần Explanation nhiều đầu ra (mô hình nhiều lớp)")
+    names = list(expl.output_names)
+    toward = np.broadcast_to(np.asarray(toward, dtype=str), (len(values),))
+    unknown = sorted(set(toward) - set(names)) + ([against] if against not in names else [])
+    if unknown:
+        raise ValueError(f"Không có lớp {unknown} trong output_names {names}")
+    rows = np.arange(len(values))
+    i, j = np.array([names.index(c) for c in toward], dtype=int), names.index(against)
+    base = np.asarray(expl.base_values)
+    return _shap().Explanation(values=values[rows, :, i] - values[:, :, j], base_values=base[rows, i] - base[:, j],
                                data=expl.data, feature_names=expl.feature_names)
 
 
@@ -277,6 +306,83 @@ def shortcut_ablation(train: pd.DataFrame, tests: dict[str, pd.DataFrame], targe
     return pd.DataFrame(rows)
 
 
-def worst_misses(y_true, y_pred, score, benign_label="benign", k: int = 20) -> np.ndarray:
-    """Vị trí của k flow tấn công bị bỏ sót mà mô hình tự tin nhất (score thấp nhất).  (A11)"""
-    raise NotImplementedError("A11: worst_misses")
+def worst_misses(y_true, y_pred, score, benign_label="benign", k: int = 20, balanced: bool = False) -> np.ndarray:
+    """Vị trí (0..n-1) của k flow tấn công bị bỏ sót mà mô hình tự tin nhất là Benign.  (A11)
+
+    Bỏ sót: nhãn thật khác benign_label nhưng dự đoán là benign_label. Tự tin nhất: score ("là tấn công", như
+    classifiers.attack_score) thấp nhất; bằng điểm thì vị trí nhỏ trước. balanced=True: lấy lần lượt theo nhãn
+    thật (ca tự tin nhất của mỗi họ, rồi ca thứ hai của mỗi họ...), để họ nào có ca bỏ sót cũng có mặt thay vì
+    chỉ họ bị bỏ sót nhiều nhất. Trả về các vị trí theo thứ tự chọn, ít hơn k nếu không đủ ca bỏ sót.
+    """
+    y_true, y_pred, score = np.asarray(y_true), np.asarray(y_pred), np.asarray(score, dtype=float)
+    if not len(y_true) == len(y_pred) == len(score):
+        raise ValueError(f"y_true, y_pred, score phải cùng độ dài, nhận {len(y_true)}, {len(y_pred)}, {len(score)}")
+    if k < 1:
+        raise ValueError(f"k phải ≥ 1, nhận {k}")
+    position = np.flatnonzero((y_true != benign_label) & (y_pred == benign_label))
+    misses = pd.DataFrame({"position": position, "label": y_true[position], "score": score[position]})
+    misses = misses.sort_values(["score", "position"], kind="stable")
+    if balanced:
+        misses["rank"] = misses.groupby("label", sort=False).cumcount()
+        misses = misses.sort_values(["rank", "score", "position"], kind="stable")
+    return misses["position"].to_numpy()[:k]
+
+
+def identical_counts(reference: pd.DataFrame, rows: pd.DataFrame, columns: list[str], by: str) -> pd.DataFrame:
+    """Với mỗi dòng của rows: số dòng của reference giống hệt nó ở mọi cột trong columns, tách theo giá trị
+    của cột by, ví dụ nhãn họ.  (A11)
+
+    Cho biết một ca bỏ sót có "bản sao" mang nhãn khác trong tập train không: cùng một vector đặc trưng mà vừa
+    là Benign vừa là tấn công thì không mô hình nào dựa trên các cột này tách được. So bằng giá trị băm của
+    từng dòng (pd.util.hash_pandas_object), nên giá trị phải bằng nhau tuyệt đối và cột phải cùng kiểu.
+    Trả về DataFrame cùng index với rows, mỗi cột một giá trị của reference[by]; 0 nếu không có bản sao.
+    """
+    ref_key = pd.util.hash_pandas_object(reference[columns], index=False).to_numpy()
+    row_key = pd.util.hash_pandas_object(rows[columns], index=False).to_numpy()
+    counts = pd.crosstab(ref_key, reference[by].to_numpy())
+    return counts.reindex(row_key, fill_value=0).set_axis(rows.index).rename_axis(None, axis=1)
+
+
+def plot_waterfall(expl, row: int, ax, max_display: int = 8, xlabel: str = "SHAP theo hướng tấn công (log-odds)"):
+    """Waterfall của dòng row trong Explanation hai chiều (attack_shap, contrast_shap) trên ax.  (A11)
+
+    Từ dưới lên: các cột ngoài max_display - 1 cột có |SHAP| lớn nhất của dòng này gộp một thanh, rồi các cột
+    đó, thanh lớn nhất trên cùng. Thanh bắt đầu ở giá trị nền E[f(x)] (đường chấm) và kết thúc ở f(x) (đường
+    liền). Thanh đỏ là SHAP dương (về phía tấn công), xanh lục (màu benign của plots.COLORS) là âm (về phía
+    Benign). Nhãn trục tung: "cột = giá trị". Tự vẽ thay cho shap.plots.waterfall vì hàm đó không nhận ax, nên
+    không ghép nhiều ca vào một hình được.
+    """
+    from src import plots
+
+    values = np.asarray(expl.values[row], dtype=float)
+    data = np.asarray(expl.data[row], dtype=float)
+    base = float(np.ravel(expl.base_values)[row] if np.ndim(expl.base_values) else expl.base_values)
+    order = np.argsort(-np.abs(values), kind="stable")
+    top, rest = order[:max_display - 1], order[max_display - 1:]
+    items = [(f"{len(rest)} đặc trưng còn lại", values[rest].sum())] if len(rest) else []
+    items += [(f"{expl.feature_names[i]} = {_fmt_value(data[i])}", values[i]) for i in top[::-1]]
+    ends = base + np.cumsum([value for _, value in items])
+    low, high = min(base, ends.min()), max(base, ends.max())
+    pad = 0.3 * ((high - low) or 1.0)       # chỗ cho số ghi ở đầu thanh, không đè lên nhãn trục tung
+    start = base
+    for y, (_, value) in enumerate(items):
+        ax.barh(y, value, left=start, height=0.6, color=plots.COLORS["attack" if value > 0 else "benign"])
+        ax.annotate(f"{value:+.2f}", (start + value, y), xytext=(3 if value > 0 else -3, 0),
+                    textcoords="offset points", ha="left" if value > 0 else "right", va="center", fontsize=8)
+        start += value
+    ax.axvline(base, color="#666666", lw=1, ls=":")
+    ax.axvline(start, color="#191919", lw=1)
+    ax.set_yticks(range(len(items)), [label for label, _ in items])
+    ax.set_ylim(-0.6, len(items) + 0.4)
+    ax.text(base, len(items) - 0.1, f" E[f(x)] = {base:.2f}", color="#666666", fontsize=8, va="bottom")
+    ax.text(start, len(items) - 0.5, f" f(x) = {start:.2f}", color="#191919", fontsize=8, va="bottom")
+    ax.set_xlim(low - pad, high + pad)
+    ax.set_xlabel(xlabel)
+    return ax
+
+
+def _fmt_value(value: float) -> str:
+    """Giá trị đặc trưng gọn cho nhãn: số nguyên viết đủ, số thực 6 chữ số có nghĩa (L7_PROTO 91.126)."""
+    if np.isnan(value):
+        return "NaN"
+    return f"{int(value)}" if float(value).is_integer() else f"{value:.6g}"
