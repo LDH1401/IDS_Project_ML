@@ -71,9 +71,9 @@
   - [x] Beeswarm cho mô hình tốt nhất ở S1 (tuần 3) · `a9_beeswarm-s1.png`; UNSW: MIN_TTL chiếm 64% độ quan trọng; CIC-2018: DURATION_IN, cửa sổ TCP, cổng đích
   - [x] Beeswarm ở S4 (tuần 4) · `a9_beeswarm-s4.png`, cùng mô hình S4 trên mạng nó học và trên mạng kia; mô hình S4 train trong `make shap` (cùng hàm, cùng seed với B8) nên không chờ B8 · DR ở S4: 6,6% (UNSW → CIC-2018) và 1,2% (CIC-2018 → UNSW)
   - [x] Nhận xét các đặc trưng chi phối trong `A03_shap_shortcut` (mục 5, ý 1–4) · gợi ý cho A10: thêm nhóm cửa sổ TCP (`TCP_WIN_MAX_IN`, `TCP_WIN_MAX_OUT`)
-- [ ] **A10 · Thí nghiệm loại bỏ shortcut** · tuần 4 · 🟡 · R3
-  - [ ] `explain.shortcut_ablation`: train lại khi bỏ TTL, cổng đích, `L7_PROTO`
-  - [ ] So sánh kết quả ở S1 và S4
+- [x] **A10 · Thí nghiệm loại bỏ shortcut** · tuần 4 · 🟡 · R3
+  - [x] `explain.shortcut_ablation`: train lại khi bỏ TTL, cổng đích, `L7_PROTO` · thêm FLOW_DURATION_MILLISECONDS và nhóm cửa sổ TCP mới (`window` trong `features.yaml`), bỏ từng nhóm và cả 5 nhóm, kèm tỉ lệ độ quan trọng SHAP của mô hình train lại; `repeats`: train thêm trên tập con 90% để đo dao động · `make ablation` (`scripts/03_shortcut_ablation.py`): XGBoost ở S1, S2, S4 cả hai bộ, S4 thêm 5 tập con; nhật ký task `A10`; khoảng 2 giờ
+  - [x] So sánh kết quả ở S1 và S4 (thêm S2) · mục 3 và ý 5–9 của `A03_shap_shortcut`, hình `a10_ablation.png` · S1, S2: bỏ một nhóm thì macro-F1 giảm nhiều nhất 0,011 (mô hình UNSW thay TTL bằng MIN_IP_PKT_LEN, cũng là dấu vết của máy gửi) · S4 dao động mạnh giữa các tập con (PR-AUC của mốc 0,20–0,32 và 0,26–0,36); chỉ bỏ cửa sổ TCP là tốt lên (CIC-2018 → UNSW tăng ở cả 5 tập con, UNSW → CIC-2018 ở 4/5); bỏ TTL, cổng đích hay cả 5 nhóm thì kém hơn, bỏ cả 5 nhóm còn dưới mức ngẫu nhiên
 - [ ] **A11 · Case study các ca bỏ sót** · tuần 4 · 🟡 · R3
   - [ ] `explain.worst_misses`: 10–20 flow tấn công bị bỏ sót với độ tự tin cao
   - [ ] SHAP waterfall và nhận xét cho từng ca

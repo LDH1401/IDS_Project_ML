@@ -3,15 +3,16 @@
 # So sánh mất cân bằng:    make imbalance   (A7, kịch bản S2)
 # Tune bộ phân loại:       make tune        (A8, XGBoost ở S2)
 # Giá trị SHAP:            make shap        (A9, XGBoost ở S1, S4)
+# Loại bỏ shortcut:        make ablation    (A10, XGBoost ở S1, S2, S4)
 # Chỉ một số kịch bản:     make classify SCENARIOS="S1 S2"   (S3 = mọi S3-<họ>)
 # Kiểm tra tự động:        make test
 # Dùng Python khác:        make all PYTHON=.venv/bin/python
 
 PYTHON ?= python
 
-.PHONY: all setup test data splits classify imbalance tune shap anomaly attack report
+.PHONY: all setup test data splits classify imbalance tune shap ablation anomaly attack report
 
-all: data splits classify imbalance tune shap anomaly attack report
+all: data splits classify imbalance tune shap ablation anomaly attack report
 
 setup: ; $(PYTHON) -m pip install -r requirements.txt
 test: ; $(PYTHON) -m pytest
@@ -21,6 +22,7 @@ classify: ; $(PYTHON) scripts/03_run_classifiers.py $(if $(SCENARIOS),--scenario
 imbalance: ; $(PYTHON) scripts/03_run_classifiers.py --scenarios S2 --imbalance none class_weight undersample smote
 tune: ; $(PYTHON) scripts/03_tune_classifier.py
 shap: ; $(PYTHON) scripts/03_explain_shap.py
+ablation: ; $(PYTHON) scripts/03_shortcut_ablation.py
 anomaly: ; $(PYTHON) scripts/04_run_anomaly_hybrid.py
 attack: ; $(PYTHON) scripts/05_run_adversarial.py
 report: ; $(PYTHON) scripts/06_make_tables_figures.py

@@ -169,3 +169,64 @@ def test_beeswarm_theo_thu_tu_cho_truoc(fitted, flows):
     with pytest.raises(ValueError, match="order"):
         explain.plot_beeswarm(attack, ax, order=["KHONG_CO"])
     plt.close(fig)
+
+
+# ------------------------------------------------------------------ A10: loại bỏ shortcut
+def test_cac_cach_bo_nhom():
+    groups = list(config.load_yaml("features")["shortcut_candidates"])
+    sets = explain.ablation_sets()
+    assert list(sets) == [explain.NO_GROUP, *groups, explain.ALL_GROUPS]
+    assert sets[explain.NO_GROUP] == () and sets[explain.ALL_GROUPS] == tuple(groups)
+    assert all(sets[g] == (g,) for g in groups)
+    assert list(explain.ablation_sets(["ttl"])) == [explain.NO_GROUP, "ttl"]      # một nhóm: không có "all"
+    for bad in (["khong-co"], [], [explain.ALL_GROUPS]):
+        with pytest.raises(ValueError):
+            explain.ablation_sets(bad)
+
+
+def test_shortcut_ablation(flows):
+    """Tín hiệu duy nhất là TTL: bỏ nhóm ttl thì mô hình mất khả năng phát hiện, bỏ nhóm port thì gần như không đổi."""
+    train, test, cols = flows
+    seen = []
+    table = explain.shortcut_ablation(train, {"S1": test, "khac": test.iloc[:100]}, groups=("ttl", "port"),
+                                      shap_rows=150, callback=seen.append)
+    assert list(zip(table["dropped"], table["test"])) == [(d, t) for d in ("none", "ttl", "port", "all")
+                                                         for t in ("S1", "khac")]
+    assert len(seen) == len(table)                                       # callback sau mỗi dòng
+    by = table[table["test"] == "S1"].set_index("dropped")
+    assert by.loc["none", "excluded"] == [] and by.loc["none", "n_features"] == len(cols)
+    assert by.loc["ttl", "excluded"] == ["MIN_TTL", "MAX_TTL"]
+    assert by.loc["all", "excluded"] == ["L4_DST_PORT", "MIN_TTL", "MAX_TTL"]
+    assert by.loc["all", "n_features"] == len(cols) - 3
+
+    # Mốc (đủ cột) trùng với make_classifier train thẳng
+    model = classifiers.make_classifier("xgb").fit(train[cols], train[config.LABEL_FAMILY])
+    y_pred, score = classifiers.predict_with_score(model, test[cols])
+    from src import evaluate
+    assert by.loc["none", "macro_f1"] == evaluate.evaluate(test[config.LABEL_FAMILY], y_pred, score)["macro_f1"]
+
+    assert by.loc["none", "pr_auc"] > 0.9 and by.loc["port", "pr_auc"] > 0.9
+    assert by.loc["ttl", "pr_auc"] < 0.6 and by.loc["all", "pr_auc"] < 0.6
+    share = by.loc["none", "shap_share"]
+    assert max(share, key=share.get) == "MIN_TTL" and abs(sum(share.values()) - 1) < 1e-3
+    assert "MIN_TTL" not in by.loc["ttl", "shap_share"] and len(by.loc["all", "shap_share"]) == len(cols) - 3
+
+
+def test_shortcut_ablation_lap_lai_tren_tap_con(flows):
+    """repeats: mỗi cách bỏ train thêm trên các tập con chung, lần r lấy bằng seed + r; SHAP chỉ ở lần 0."""
+    train, test, cols = flows
+    table = explain.shortcut_ablation(train, {"S1": test}, groups=("ttl",), shap_rows=150, repeats=2, frac=0.8)
+    assert list(zip(table["dropped"], table["repeat"])) == [(d, r) for d in ("none", "ttl") for r in (0, 1, 2)]
+    sub = round(0.8 * len(train))
+    assert table["n_train"].tolist() == [len(train), sub, sub] * 2
+    assert table["shap_share"].notna().tolist() == [True, False, False] * 2
+
+    # Lần 1 của mốc trùng với train thẳng trên train.sample(frac, random_state=seed + 1)
+    part = train.sample(frac=0.8, random_state=config.RANDOM_STATE + 1)
+    model = classifiers.make_classifier("xgb").fit(part[cols], part[config.LABEL_FAMILY])
+    y_pred, score = classifiers.predict_with_score(model, test[cols])
+    from src import evaluate
+    row = table[(table["dropped"] == "none") & (table["repeat"] == 1)].iloc[0]
+    assert row["pr_auc"] == evaluate.evaluate(test[config.LABEL_FAMILY], y_pred, score)["pr_auc"]
+    with pytest.raises(ValueError):
+        explain.shortcut_ablation(train, {"S1": test}, groups=("ttl",), repeats=1, frac=1.0)

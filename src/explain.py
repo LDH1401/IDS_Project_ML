@@ -7,16 +7,19 @@ SHAP (A9), xem scripts/03_explain_shap.py:
     attack = attack_shap(expl)              # một giá trị mỗi (dòng, cột), dương là đẩy về phía tấn công
     importance(attack)                      # trung bình |SHAP| của từng cột
     save_shap(expl, meta, "unsw", "S1", "xgb");  expl, meta = load_shap("unsw", "S1", "xgb")
+Loại bỏ shortcut (A10), xem scripts/03_shortcut_ablation.py:
+    table = shortcut_ablation(train, {"S4": test}, target="label_bin", shap_rows=2_000, repeats=5)
 """
 from __future__ import annotations
 
+import time
 import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from src import config
+from src import config, data, evaluate, preprocessing
 from src.models import classifiers
 
 SHAP_MAX_ROWS = 50_000      # shap_values: số dòng tối đa mỗi lần gọi (bộ nhớ: dòng × cột sau one-hot × số lớp)
@@ -195,14 +198,83 @@ def _onehot_to_source(names: list[str], source: list[str]) -> np.ndarray:
     return matrix
 
 
-def shortcut_ablation(train: pd.DataFrame, tests: dict[str, pd.DataFrame], groups=("ttl", "port", "l7"),
-                      model_name: str = "xgb") -> pd.DataFrame:
-    """Train lại sau khi bỏ từng nhóm trong features.yaml → shortcut_candidates.  (A10)
+ALL_GROUPS = "all"          # shortcut_ablation: tên cách bỏ mọi nhóm cùng lúc
+NO_GROUP = "none"           # shortcut_ablation: tên cách giữ đủ cột (mốc để so)
 
-    tests: {"S1": df_test_s1, "S4": df_test_s4}. Trả về bảng: nhóm bị bỏ × kịch bản → macro-F1.
-    Nếu bỏ một nhóm làm S1 giảm ít nhưng S4 tăng → mô hình trước đó dựa vào lối tắt.
+
+def ablation_sets(groups=None) -> dict[str, tuple[str, ...]]:
+    """Các cách bỏ cột của shortcut_ablation: {tên: các nhóm bị bỏ}.  (A10)
+
+    NO_GROUP (đủ cột), từng nhóm một, rồi ALL_GROUPS (bỏ mọi nhóm trong groups cùng lúc). groups: tên nhóm
+    trong features.yaml → shortcut_candidates, mặc định là mọi nhóm, theo thứ tự trong file.
     """
-    raise NotImplementedError("A10: shortcut_ablation")
+    known = list(config.load_yaml("features")["shortcut_candidates"])
+    groups = known if groups is None else list(groups)
+    unknown = [g for g in groups if g not in known]
+    if unknown or not groups:
+        raise ValueError(f"groups phải là các nhóm trong features.yaml {known}, nhận {groups}")
+    if {NO_GROUP, ALL_GROUPS} & set(groups):
+        raise ValueError(f"Tên nhóm {NO_GROUP!r}, {ALL_GROUPS!r} dành cho shortcut_ablation")
+    sets = {NO_GROUP: (), **{g: (g,) for g in groups}}
+    if len(groups) > 1:
+        sets[ALL_GROUPS] = tuple(groups)
+    return sets
+
+
+def shortcut_ablation(train: pd.DataFrame, tests: dict[str, pd.DataFrame], target: str = config.LABEL_FAMILY,
+                      groups=None, model_name: str = "xgb", seed: int = config.RANDOM_STATE, shap_rows: int = 0,
+                      repeats: int = 0, frac: float = 0.9, callback=None) -> pd.DataFrame:
+    """Train lại model_name sau khi bỏ từng nhóm cột nghi là lối tắt, đánh giá trên từng tập test.  (A10)
+
+    - Các cách bỏ: ablation_sets(groups), gồm NO_GROUP (đủ cột, mốc để so), từng nhóm một và ALL_GROUPS. Cột
+      đưa vào mô hình: preprocessing.feature_columns(train, exclude_groups=...). Mô hình: make_classifier với
+      cấu hình mặc định, fit trên toàn bộ train[target].
+    - tests: {tên: DataFrame}, ví dụ {"S4": test}; mỗi mô hình được đánh giá trên mọi tập test bằng
+      evaluate.evaluate (nhãn test[target], dự đoán và attack_score của predict_with_score).
+    - shap_rows > 0: thêm "shap_share", tỉ lệ độ quan trọng của từng cột (trung bình |attack_shap|, chia tổng)
+      trên mẫu phân tầng theo họ shap_rows dòng của tập test: cho biết mô hình chuyển sang cột nào khi mất
+      một nhóm. Chỉ dùng với mô hình cây (shap_values).
+    - repeats > 0: mỗi cách bỏ train thêm repeats lần, lần r (1..repeats) trên tập con ngẫu nhiên tỉ lệ frac
+      của train lấy bằng seed + r, nên mọi cách bỏ dùng chung các tập con và so được theo từng cặp. Cho biết
+      kết quả dao động bao nhiêu khi dữ liệu train đổi một chút. SHAP chỉ tính ở lần train trên toàn bộ train.
+    - callback(row): gọi sau mỗi (cách bỏ, lần train, tập test), ví dụ để ghi nhật ký ngay.
+    Trả về DataFrame, mỗi dòng một (cách bỏ, lần train, tập test): dropped, repeat (0: toàn bộ train), test,
+    excluded (các cột bị bỏ có trong train), n_features, n_train, fit_seconds, predict_seconds, các khoá của
+    evaluate.evaluate (và shap_share ở repeat 0).
+
+    Đọc kết quả: bỏ một nhóm mà kết quả trong cùng mạng (S1, S2) giảm ít, còn kết quả trên mạng khác (S4)
+    tăng, nghĩa là mô hình trước đó dựa vào lối tắt. Kết quả gần như không đổi chưa chắc nhóm đó vô hại: mô
+    hình có thể chuyển sang cột tương quan (xem shap_share).
+    """
+    if repeats and not 0 < frac < 1:
+        raise ValueError(f"frac phải trong (0, 1), nhận {frac}")
+    full = preprocessing.feature_columns(train)
+    rows = []
+    for name, excluded_groups in ablation_sets(groups).items():
+        cols = preprocessing.feature_columns(train, exclude_groups=excluded_groups)
+        for repeat in range(repeats + 1):
+            part = train if repeat == 0 else train.sample(frac=frac, random_state=seed + repeat)
+            model = classifiers.make_classifier(model_name, seed=seed)
+            start = time.perf_counter()
+            model.fit(part[cols], part[target])
+            fit_seconds = time.perf_counter() - start
+            for test_name, test in tests.items():
+                start = time.perf_counter()
+                y_pred, score = classifiers.predict_with_score(model, test[cols])
+                row = {"dropped": name, "repeat": repeat, "test": test_name,
+                       "excluded": [c for c in full if c not in cols], "n_features": len(cols),
+                       "n_train": len(part), "fit_seconds": round(fit_seconds, 1),
+                       "predict_seconds": round(time.perf_counter() - start, 1),
+                       **evaluate.evaluate(test[target], y_pred, score)}
+                if shap_rows and repeat == 0:
+                    sample = data.sample_stratified(test, shap_rows, by=config.LABEL_FAMILY,
+                                                    min_per_class=max(1, shap_rows // 20), seed=seed)
+                    share = importance(attack_shap(shap_values(model, sample[cols])))
+                    row["shap_share"] = {c: round(float(v), 4) for c, v in (share / share.sum()).items()}
+                rows.append(row)
+                if callback is not None:
+                    callback(row)
+    return pd.DataFrame(rows)
 
 
 def worst_misses(y_true, y_pred, score, benign_label="benign", k: int = 20) -> np.ndarray:
