@@ -24,5 +24,23 @@
 - **Cảnh báo trung thực về `xgb` trên CIC-2018:** Do A6 dùng `class_weight="balanced"`, riêng `xgb` trên CIC S2 đã có FPR nền là **`11,01%`** (báo nhầm Benign DNS thành *Infilteration*) → hệ lai tăng thành `11,95%`. Nếu người nghe hỏi tại sao FPR hệ lai trên CIC tới ~12%, phải giải thích ngay đó là **11,0% từ `xgb` Tầng 2**, Tầng 1 của B chỉ góp **+0,94%**!
 - Hình tham khảo: `results/figures/b7_hybrid-vs-clf.png`.
 
+## Slide 6 (B · S1 vs S2 & Ảnh hưởng trùng lặp — B6)
+- **Thông điệp chốt hạ:** “Đừng tin điểm F1 đẹp ở S1 khi chưa khử trùng lặp (C1: 69,38% trùng ở UNSW, 77,44% trên mẫu CIC).”
+- **Con số đối xứng:** UNSW giảm đều cả 7 supervised (`xgb`: `0,695 → 0,594`) và `ocsvm` sụt `59,2` điểm % DR (`77,1% → 17,9%`). CIC-2018 khử trùng giúp `iforest` tăng mạnh `PR-AUC` từ `0,699 → 0,811`.
+- **Hình đẹp:** `results/figures/b6_s1-vs-s2.png` (2 panel ngang rất dễ nhìn).
+
+## Slide 7 (B · Kịch bản S3 Zero-day & Ma trận nhầm lẫn — B8, B9)
+- **Ca trình diễn đắt giá nhất của cả đồ án (`cic2018 S3-bruteforce`):**
+  - `XGBoost` đứng một mình bị mù **99,05%** (`DR = 0,95%`).
+  - `Hybrid 2 tầng` kéo **84,84%** từ ô `benign` sang ô `unknown` → **DR nhảy lên `85,79%`**, chỉ tốn `+0,94%` FPR!
+- **Insight sâu để trả lời phản biện (khám phá ở `S3-other`):**
+  - Bỏ *Infilteration* khỏi tập train làm FPR của `xgb` rớt từ `11,01% → 0,002%`! Chứng minh *Infilteration* trùng đặc trưng với `Benign` (không thể tách bằng NetFlow thuần), nên cả Tầng 1 lẫn Tầng 2 đều chỉ bắt được `1,23%`.
+- **Hình khuyên dùng:** `results/figures/b8_s3-zeroday.png` và `results/figures/b9_confusion-s3-s4.png` (panel `xgb` vs `hybrid` trên `S3-bruteforce` nhìn phát hiểu ngay).
+
+## Slide 8 (B · Hệ lai 2 tầng & Cú sốc S4 Cross-dataset — B7, B8)
+- **Sơ đồ 2 tầng rõ ràng:** Flow → Tầng 2 (`XGBoost`, đặt tên họ đã biết) → nếu gán `Benign` mới sang Tầng 1 (`Isolation Forest` + Conformal $\alpha=0,01$) → cảnh báo `unknown`.
+- **Chuyển tiếp sang Slide 10 (S4 Cross-dataset):** Khi đổi sang mạng khác (S4), **cả hai tầng đều gãy**: `xgb` DR tụt còn `6,89%` (UNSW→CIC) và `2,30%` (CIC→UNSW); còn Conformal Tầng 1 vỡ cam kết FPR (`iforest` `11,6% / 42,9%`, `ocsvm` `72,3% / 69,4%`).
+- **Hình khuyên dùng:** `results/figures/b8_s4-cross-dataset.png`.
+
 ---
-*(Sẽ tiếp tục cập nhật Slide 6, 7, 8, 10, 13 sau các mốc B8/B9, B10, B11/B13.)*
+*(Sẽ tiếp tục cập nhật Slide 10 và Slide 13 sau các mốc B10 và B11/B13.)*

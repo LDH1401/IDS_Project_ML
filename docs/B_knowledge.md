@@ -41,5 +41,18 @@
 - **Câu hỏi phản biện:** *Tại sao ở CIC-2018 S2, `FPR_hybrid` lên tới 11,95%? Tầng 1 bị hỏng Conformal à?*
   - **Trả lời:** Không! Tầng 1 chỉ cộng thêm đúng **+0,94%** (`11,01% → 11,95%`), hoàn toàn nằm trong bảo đảm $\alpha = 1\%$. Con số `11,01%` nền là do `XGBoost` với `class_weight="balanced"` (A6) đẩy mạnh trọng số cho lớp hiếm `other`/*Infilteration* nên đoán nhầm nhiều Benign DNS thành tấn công.
 
+## 6. Kịch bản S3 (Zero-day), S4 (Cross-dataset) & Ma trận nhầm lẫn (B8, B9)
+- **Hiểu đúng cách đánh giá S3:** Tập `test` của `S3-F` vẫn chứa cả `Benign` + các họ tấn công đã biết + họ `F` bị ẩn. Khi báo cáo kết quả S3, ta đo **2 con số quan trọng**: `DR_zeroday` (tính riêng trên các flow thuộc họ `F`) và `FPR` (trên `Benign`).
+- **Khi nào Tầng 1 cứu được Zero-day (`S3-bruteforce` 0,95% → 85,79%, `S3-dos` 65,14% → 80,13%)?**
+  - Khi họ tấn công mới có cấu trúc NetFlow khác hẳn `Benign` (nhiều kết nối lặp, gói/byte bất thường) nhưng lại khác đặc trưng với các họ tấn công cũ nên Tầng 2 không nhận ra.
+- **Khi nào cả Hệ lai lẫn Tầng 1 đều bất lực (`S3-other` / *Infilteration* chỉ đạt 1,23%)?**
+  - Khi tấn công giả dạng lưu lượng nội bộ bình thường (Infilteration) ở mức metadata NetFlow v2. Bằng chứng đắt giá: khi bỏ `other` khỏi tập train ở `S3-other`, FPR của `xgb` lập tức rớt từ **11,01% → 0,002%**.
+- **Vì sao `unsw S3-dos` (98,71%) và `unsw S3-recon` (96,59%) không cần Tầng 1 mà `xgb` vẫn bắt cao?**
+  - Vì ở UNSW, `dos` và `recon` có nhiều đặc trưng giao thoa với `exploit-web` và `other` còn nằm trong tập train. `xgb` đoán nhầm chúng sang nhãn tấn công khác (sai tên họ, nhưng vẫn đúng là `Attack`).
+- **Ma trận nhầm lẫn S2 (`b9_confusion-s2.png`) nói gì?**
+  - Các lỗi lớn nhất trên UNSW đều là nhầm giữa các họ tấn công gần nhau (`exploit-web ↔ dos`, `recon ↔ bot-backdoor`), ít nhầm sang `Benign` (`0,67%`). Còn trên CIC-2018, điểm nghẽn lớn nhất là `benign -> other` (**5.540 flow, 11,01%**).
+- **Câu hỏi phản biện:** *Tại sao trên S4, `Naive Bayes` (`unsw -> cic2018`) có DR tới 96,42%, cao hơn nhiều `XGBoost` (6,89%)?*
+  - **Trả lời:** Vì `Naive Bayes` có `FPR = 65,85%` (gần 2/3 traffic bình thường cũng bị hô là tấn công)! Một mô hình báo động bừa thì DR lúc nào cũng cao; nhìn sang `FPR` và `PR-AUC` (`0,34`) sẽ thấy nó không dùng được trong thực tế.
+
 ---
-*(Sẽ cập nhật tiếp phần S3/S4 & CM B8–B9, Dịch chuyển B10, Conformal & Thứ tự lọc B11/B13.)*
+*(Sẽ cập nhật tiếp phần Dịch chuyển B10, Conformal & Thứ tự lọc B11/B13.)*
