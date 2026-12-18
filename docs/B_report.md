@@ -80,4 +80,29 @@
   - Hệ quả kép: các mô hình cây mất hiệu lực khi đổi mạng (`S4`) và tập hiệu chuẩn `cal` của mạng nguồn không còn đại diện cho `Benign` mạng đích, làm Conformal Anomaly Detection mất bảo đảm `FPR ≤ α`. *(Ghi chú: Đối chiếu với top đặc trưng SHAP của A9 sẽ bổ sung sau khi A9 merge.)*
 
 ---
-*(Mục **Chương 6 · Conformal & So sánh kiến trúc hệ lai (B11, B13)** sẽ được điền tiếp ngay sau mốc cuối.)*
+
+## Chương 6 · Conformal Anomaly Detection, Độ bền đối kháng & So sánh kiến trúc hệ lai
+
+### 6.1 Kiểm chứng bảo đảm `FPR ≤ α` của Conformal trên S1/S2 và sự phá vỡ ở S4 (B11)
+- **Hình chèn:** `results/figures/b11_conformal-fpr-s1-s2.png`, `results/figures/b11_conformal-s4-breakdown.png`.
+- **Bảng số liệu nguồn:** `results/metrics/b11_conformal-s1-s2.csv` (80 dòng), `results/metrics/b11_conformal-s4.csv` (40 dòng).
+- **Ý chính cần viết:**
+  - Khi kiểm tra trên 5 mức ngưỡng $\alpha \in \{0,005; 0,01; 0,02; 0,05; 0,10\}$ ở S1 và S2, toàn bộ 4 bộ phát hiện bất thường (`iforest`, `ocsvm`, `lof`, `kmeans`) đều có `actual_fpr` bám sát đường $y = \alpha$ (tại $\alpha = 0,01$ trên S2 đạt **`0,99%–1,05%`** ở UNSW và **`0,96%–1,04%`** ở CIC-2018).
+  - Ngược lại, ở S4 (`b11_conformal-s4.csv`), do giả định hoán vị bị phá vỡ vì dịch chuyển phân phối, ở $\alpha = 0,01$: chiều `unsw → cic2018` làm `iforest` tăng FPR lên **`11,57%`** (`11,6x`), `kmeans` **`71,00%`** (`71x`), `ocsvm` **`72,32%`**, `lof` **`79,05%`**; chiều `cic2018 → unsw` đẩy `iforest` lên **`42,90%`** (`42,9x`), `kmeans` **`50,14%`**, `ocsvm` **`69,38%`**. Điều này chứng minh phải hiệu chuẩn lại Conformal trên chính traffic Benign tại mạng triển khai.
+
+### 6.2 Đánh giá đối kháng mức 2 (B12 — *(chờ A12)*)
+- *(Điền sau khi nhận bộ flow đối kháng từ nhiệm vụ A12 của Thành viên A để chạy kiểm tra trong `B05_conformal.ipynb` mục 3.)*
+
+### 6.3 So sánh hai thứ tự kết hợp Hệ lai: Phân loại trước vs Lọc bất thường trước (B13)
+- **Hình chèn:** `results/figures/b13_order-comparison.png`.
+- **Bảng số liệu nguồn:** `results/metrics/b13_order-comparison.csv` (24 dòng: 3 kiến trúc × 8 kịch bản S2 & S3).
+- **Ý chính cần viết:**
+  - Kiến trúc `filter_first` (`combine_filter_first`) đặt Tầng 1 lên trước làm nút cổ chai, đánh rơi toàn bộ các tấn công đã biết có điểm bất thường dưới ngưỡng $\alpha = 0,01$: `DR` trên S2 tụt từ **`99,89% → 22,29%`** (UNSW) và **`97,76% → 16,94%`** (CIC-2018); `Macro-F1` sụt mạnh (`0,5955 → 0,3448` và `0,7291 → 0,3628`).
+  - Kiến trúc **`classify_first` (`combine`)** kết hợp theo phép hợp cảnh báo, vừa bảo toàn toàn bộ `DR` tấn công đã biết vừa cứu zero-day (`cic2018 S3-bruteforce`: `85,79%` so với `84,84%` của `filter_first`; `cic2018 S3-dos`: `80,13%` so với `16,90%`).
+
+---
+
+## Checklist đầu việc còn chờ Thành viên A để chốt đồ án (B15, B16)
+- [ ] **B12:** Nhận flow đối kháng từ A12 để chạy mục 3 `B05_conformal.ipynb` + sinh `b12_*.png`.
+- [ ] **Đối chiếu A9 SHAP:** Liên kết top đặc trưng SHAP của A9 với bảng KS/Adv ở cuối `B04_shift_analysis.ipynb`.
+- [ ] **B15 & B16:** Ghép kết quả A + B vào bảng tổng hợp toàn hệ thống, hình `b15_*.png`, viết hoàn chỉnh Google Docs và slide thuyết trình.

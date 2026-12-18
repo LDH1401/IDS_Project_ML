@@ -51,5 +51,16 @@
 - **Tổng số cột lệch nặng:** **24 / 39 đặc trưng** có `KS ≥ 0,50`.
 - **Hình nên đưa lên slide:** `results/figures/b10_ks-top-features.png` (tô đỏ sẵn nhóm shortcut!) và `results/figures/b10_feature-shift-overlay.png` (6 đường ECDF tách đôi rõ mồn một).
 
----
-*(Sẽ tiếp tục cập nhật Slide 13 và Slide chung 14–15 sau mốc B11/B13.)*
+## Slide 13 (B · Conformal kiểm soát báo động giả & So sánh thứ tự lọc — B11, B13)
+- **Định lý thực nghiệm rất đẹp (`b11_conformal-fpr-s1-s2.png`):**
+  - Quét $\alpha$ từ `0,5% → 10%` trên cả S1 & S2 và cả 4 mô hình: **`actual_fpr` bám sát đường lý thuyết $y = \alpha$** (ví dụ $\alpha = 1\%$ ra đúng `0,96%–1,05%`).
+  - Nhưng ở S4 (`b11_conformal-s4-breakdown.png`), `iforest` nhảy lên **`11,6% / 42,9%`**, `ocsvm` **`72,3% / 69,4%`**, `lof` tới **`79,0%`** — minh hoạ sống động hậu quả của dịch chuyển phân phối (`AUC = 0,999999`).
+- **Chốt hạ kiến trúc hệ lai từ B13 (`b13_order-comparison.png`):**
+  - Nếu xếp ngược **Lọc bất thường trước (`filter_first`)**, `DR` tổng sụp từ **`99,89% → 22,29%`** (UNSW S2) và **`97,76% → 16,94%`** (CIC S2)! Vậy **bắt buộc phải Phân loại trước (`combine`)**.
+
+## Slide 14 & Slide 15 (Chung · Tổng hợp kết quả, hạn chế & Hướng phát triển)
+- **4 thông điệp tổng kết có số liệu cụ thể của B:**
+  1. Dữ liệu sạch trùng lặp + bỏ `DNS_QUERY_ID` (C1) là bắt buộc để không ảo tưởng điểm cao ở S1.
+  2. Hệ lai **Phân loại trước (`XGBoost`) → Bất thường sau (`Isolation Forest` + Conformal $\alpha=1\%$)** bảo toàn `≥97,7%` DR tấn công đã biết, cứu `S3-bruteforce` từ **`0,95% → 85,79%`** chỉ với `+0,94%` FPR.
+  3. **Điểm mù tự nhiên của NetFlow:** Tấn công giả dạng Benign như *Infilteration* (`S3-other`) chỉ bắt được `1,23%` dù dùng Supervised hay Unsupervised → cần kết hợp đặc trưng chuỗi thời gian / payload.
+  4. **Chuyển mạng (S4) là bài toán dịch chuyển phân phối (`AUC ≈ 1,0`):** Cần hiệu chuẩn Conformal lại trực tiếp trên tập `cal` Benign tại chính mạng đích thay vì bê nguyên ngưỡng từ mạng phòng lab.

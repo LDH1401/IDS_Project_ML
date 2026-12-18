@@ -52,4 +52,18 @@ def combine_filter_first(clf_pred: np.ndarray, anomaly_pvalue: np.ndarray, alpha
     - bất thường, bộ phân loại nói X        → X
     - bất thường, bộ phân loại nói Benign   → unknown_label
     """
-    raise NotImplementedError("B13: combine_filter_first")
+    pred, pval = _validate_hybrid_inputs(clf_pred, anomaly_pvalue, alpha)
+    is_int_labels = (
+        pred.dtype.kind in "biuf"
+        and isinstance(benign_label, (int, np.integer))
+        and isinstance(unknown_label, (int, np.integer))
+    )
+    dtype = pred.dtype if is_int_labels else object
+    out = np.full(pred.shape, benign_label, dtype=dtype)
+
+    is_anom = pval <= alpha
+    clf_attack = is_anom & (pred != benign_label)
+    clf_benign = is_anom & (pred == benign_label)
+    out[clf_attack] = pred[clf_attack]
+    out[clf_benign] = unknown_label
+    return out
