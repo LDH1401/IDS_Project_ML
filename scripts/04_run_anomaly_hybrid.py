@@ -70,21 +70,26 @@ def run(dataset: str, scenario: str, detector_name: str, skip_hybrid: bool = Fal
     gc.collect()
 
 
+def select_scenarios(available: list[str], wanted: list[str] | None) -> list[str]:
+    """Lọc kịch bản theo tên đầy đủ hoặc tiền tố: "S3" khớp mọi "S3-<họ>". wanted rỗng: giữ tất cả."""
+    if not wanted:
+        return list(available)
+    return [s for s in available if any(s == w or s.startswith(f"{w}-") for w in wanted)]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", choices=[*config.DATASETS, "all"], default="all")
-    parser.add_argument("--scenarios", nargs="+", default=None, help="Danh sách kịch bản (mặc định: tất cả)")
+    parser.add_argument("--scenarios", nargs="+", default=None, help="ví dụ S1 S2, hoặc S3 cho mọi S3-<họ> (mặc định: tất cả)")
     parser.add_argument("--detectors", nargs="+", choices=anomaly.MODEL_NAMES, default=list(anomaly.MODEL_NAMES))
     parser.add_argument("--skip-hybrid", action="store_true", help="Chỉ chạy bộ phát hiện bất thường (B5)")
     args = parser.parse_args()
+    datasets = config.DATASETS if args.dataset == "all" else [args.dataset]
+    plan = {ds: select_scenarios(splits.available_scenarios(ds), args.scenarios) for ds in datasets}
+    if not any(plan.values()):
+        parser.error(f"không có kịch bản nào khớp {args.scenarios}")
     config.ensure_dirs()
-    for dataset in config.DATASETS if args.dataset == "all" else [args.dataset]:
-        avail = splits.available_scenarios(dataset)
-        scenarios = avail if args.scenarios is None else [s for s in args.scenarios if s in avail]
-        if args.scenarios is not None:
-            missing = set(args.scenarios) - set(avail)
-            if missing:
-                raise ValueError(f"{dataset} không có kịch bản {sorted(missing)}; hiện có: {avail}")
+    for dataset, scenarios in plan.items():
         for scenario in scenarios:
             for detector_name in args.detectors:
                 run(dataset, scenario, detector_name, skip_hybrid=args.skip_hybrid)
