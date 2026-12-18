@@ -66,11 +66,11 @@
 - [x] **A8 · Tuning mô hình tốt nhất** · tuần 3 · 🟡 · R2
   - [x] `classifiers.tune`: Optuna, Stratified 5-fold, tối ưu macro-F1 · tune XGBoost (`make_classifier(..., params=...)`), bộ lấy mẫu TPE, MedianPruner, lượt đầu là tham số mặc định · `make tune` (`scripts/03_tune_classifier.py`): S2 cả hai bộ, 40 lượt trên mẫu phân tầng 60.000 dòng train, rồi train lại trên toàn bộ train và đánh giá trên test; 3 giờ 9 phút
   - [x] Ghi tham số vào nhật ký bằng `tracking.log_experiment` (task `A8`, tham số tốt nhất ở `params.tuned`); bảng các lượt thử ở `results/logs/a8_trials-<bộ>.csv`; kết quả ở mục 4 và ý 6 của `A02_classifiers_s1_s2` · macro-F1 test: UNSW 0,581 → 0,593 (DR 94,40% → 93,61%), CIC-2018 0,769 → 0,767 (không lợi) · chưa đổi tham số mặc định; dự đoán lưu riêng `xgb-tuned`
-- [ ] **A9 · SHAP** · tuần 3–4 · 🔴 · R3
-  - [ ] `explain.shap_values`
-  - [ ] Beeswarm cho mô hình tốt nhất ở S1 (tuần 3)
-  - [ ] Beeswarm ở S4, dùng dự đoán S4 từ B8 (tuần 4)
-  - [ ] Nhận xét các đặc trưng chi phối trong `A03_shap_shortcut`
+- [x] **A9 · SHAP** · tuần 3–4 · 🔴 · R3
+  - [x] `explain.shap_values` · TreeExplainer trên đặc trưng sau tiền xử lý, cột one-hot cộng về cột gốc; thêm `attack_shap` (hướng "là tấn công"), `importance`, `plot_beeswarm`, `save_shap`/`load_shap` · `make shap` (`scripts/03_explain_shap.py`): XGBoost ở S1, S4 cả hai bộ, SHAP trên 10.000 flow lấy mẫu phân tầng, lưu `results/shap/` (không lên Git), nhật ký task `A9`; khoảng 10 phút
+  - [x] Beeswarm cho mô hình tốt nhất ở S1 (tuần 3) · `a9_beeswarm-s1.png`; UNSW: MIN_TTL chiếm 64% độ quan trọng; CIC-2018: DURATION_IN, cửa sổ TCP, cổng đích
+  - [x] Beeswarm ở S4 (tuần 4) · `a9_beeswarm-s4.png`, cùng mô hình S4 trên mạng nó học và trên mạng kia; mô hình S4 train trong `make shap` (cùng hàm, cùng seed với B8) nên không chờ B8 · DR ở S4: 6,6% (UNSW → CIC-2018) và 1,2% (CIC-2018 → UNSW)
+  - [x] Nhận xét các đặc trưng chi phối trong `A03_shap_shortcut` (mục 5, ý 1–4) · gợi ý cho A10: thêm nhóm cửa sổ TCP (`TCP_WIN_MAX_IN`, `TCP_WIN_MAX_OUT`)
 - [ ] **A10 · Thí nghiệm loại bỏ shortcut** · tuần 4 · 🟡 · R3
   - [ ] `explain.shortcut_ablation`: train lại khi bỏ TTL, cổng đích, `L7_PROTO`
   - [ ] So sánh kết quả ở S1 và S4

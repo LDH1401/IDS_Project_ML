@@ -1,0 +1,5 @@
+dataset,scenario,test,nhãn,n_train,n_test,macro_f1,detection_rate,fpr,pr_auc,benign_test,n_shap,benign_shap
+unsw,S1,unsw,label_family,1351862,717082,0.7018,0.9779,0.0016,0.9941,0.9602,10000,0.7500
+cic2018,S1,cic2018,label_family,583292,300000,0.7916,0.9605,0.0002,0.9815,0.8336,10000,0.6972
+unsw,S4,cic2018,label_bin,592748,225138,0.4603,0.0664,0.0843,0.2300,0.7453,10000,0.6496
+cic2018,S4,unsw,label_bin,191580,730860,0.4973,0.0115,0.0001,0.2669,0.9449,10000,0.7500

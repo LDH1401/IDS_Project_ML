@@ -24,6 +24,7 @@ SPLITS_DIR = DATA_DIR / "splits"
 RESULTS_DIR = Path(os.environ.get("IDS_RESULTS_DIR", ROOT / "results"))
 PREDS_DIR = RESULTS_DIR / "preds"
 MODELS_DIR = RESULTS_DIR / "models"
+SHAP_DIR = RESULTS_DIR / "shap"         # giá trị SHAP (A9); preds/, models/, shap/ không lên Git
 METRICS_DIR = RESULTS_DIR / "metrics"
 FIGURES_DIR = RESULTS_DIR / "figures"
 LOGS_DIR = RESULTS_DIR / "logs"
@@ -87,5 +88,5 @@ def ensure_dirs(*dirs: Path) -> None:
 
     Không tự tạo thư mục dữ liệu, vì trên Kaggle /kaggle/input là chỉ đọc.
     """
-    for d in dirs or (PREDS_DIR, MODELS_DIR, METRICS_DIR, FIGURES_DIR, LOGS_DIR):
+    for d in dirs or (PREDS_DIR, MODELS_DIR, SHAP_DIR, METRICS_DIR, FIGURES_DIR, LOGS_DIR):
         Path(d).mkdir(parents=True, exist_ok=True)

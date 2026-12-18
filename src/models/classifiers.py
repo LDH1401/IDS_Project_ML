@@ -96,6 +96,12 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
     return model
 
 
+def target_col(scenario: str) -> str:
+    """Cột nhãn của một kịch bản: S4 so sánh hai mạng khác nhau nên dùng nhãn nhị phân (label_bin), các kịch
+    bản khác dùng họ tấn công (label_family)."""
+    return config.LABEL_BIN if scenario == "S4" else config.LABEL_FAMILY
+
+
 def preprocessor(model):
     """Phần tiền xử lý của Pipeline từ make_classifier (bỏ bước lấy mẫu và mô hình).
 
