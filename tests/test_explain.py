@@ -1,4 +1,5 @@
-"""Kiểm tra phần giải thích mô hình (A9): SHAP theo cột gốc, hướng "là tấn công", lưu và đọc lại."""
+"""Kiểm tra phần giải thích mô hình: SHAP theo cột gốc, hướng "là tấn công", lưu và đọc lại (A9), loại bỏ
+shortcut (A10), chọn ca bỏ sót, đếm bản sao và waterfall (A11)."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -230,3 +231,90 @@ def test_shortcut_ablation_lap_lai_tren_tap_con(flows):
     assert row["pr_auc"] == evaluate.evaluate(test[config.LABEL_FAMILY], y_pred, score)["pr_auc"]
     with pytest.raises(ValueError):
         explain.shortcut_ablation(train, {"S1": test}, groups=("ttl",), repeats=1, frac=1.0)
+
+
+# ------------------------------------------------------------------ A11: case study các ca bỏ sót
+def test_worst_misses():
+    y_true = np.array(["benign", "dos", "dos", "recon", "dos", "recon", "benign", "dos"])
+    y_pred = np.array(["benign", "benign", "benign", "benign", "dos", "benign", "dos", "benign"])
+    score = np.array([0.01, 0.30, 0.05, 0.20, 0.01, 0.40, 0.90, 0.05])
+    # Bỏ sót: vị trí 1, 2, 3, 5, 7 (vị trí 4 phát hiện đúng, 0 và 6 là Benign). Bằng điểm: vị trí nhỏ trước.
+    np.testing.assert_array_equal(explain.worst_misses(y_true, y_pred, score), [2, 7, 3, 1, 5])
+    np.testing.assert_array_equal(explain.worst_misses(y_true, y_pred, score, k=2), [2, 7])
+    # Lần lượt theo họ: ca tốt nhất của dos, của recon, rồi ca thứ hai của mỗi họ...
+    np.testing.assert_array_equal(explain.worst_misses(y_true, y_pred, score, balanced=True), [2, 3, 7, 5, 1])
+    np.testing.assert_array_equal(explain.worst_misses(y_true, y_pred, score, k=3, balanced=True), [2, 3, 7])
+    labels = pd.Series(y_true).replace("benign", "BENIGN").to_numpy()
+    pred = pd.Series(y_pred).replace("benign", "BENIGN").to_numpy()
+    np.testing.assert_array_equal(explain.worst_misses(labels, pred, score, benign_label="BENIGN"), [2, 7, 3, 1, 5])
+    assert len(explain.worst_misses(y_true, y_true, score)) == 0                # không bỏ sót ca nào
+    with pytest.raises(ValueError):
+        explain.worst_misses(y_true, y_pred[:-1], score)
+    with pytest.raises(ValueError):
+        explain.worst_misses(y_true, y_pred, score, k=0)
+
+
+def test_identical_counts():
+    reference = pd.DataFrame({"a": [1, 1, 2, 1, 3], "b": [0.5, 0.5, 0.5, 0.5, 0.5],
+                              "c": [9, 8, 7, 6, 5], "nhan": ["benign", "dos", "benign", "benign", "recon"]})
+    rows = pd.DataFrame({"a": [1, 2, 4], "b": [0.5, 0.5, 0.5], "c": [0, 0, 0]}, index=[10, 20, 30])
+    counts = explain.identical_counts(reference, rows, ["a", "b"], by="nhan")
+    assert counts.index.tolist() == [10, 20, 30]
+    assert sorted(counts.columns) == ["benign", "dos", "recon"]
+    assert counts.loc[10].to_dict() == {"benign": 2, "dos": 1, "recon": 0}       # (1, 0.5) xuất hiện 3 lần
+    assert counts.loc[20].to_dict() == {"benign": 1, "dos": 0, "recon": 0}
+    assert counts.loc[30].sum() == 0                                             # không có bản sao
+    # Thêm cột c thì không dòng nào còn giống hệt
+    assert explain.identical_counts(reference, rows, ["a", "b", "c"], by="nhan").to_numpy().sum() == 0
+
+
+def test_ve_waterfall(fitted, flows):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    _, test, cols = flows
+    attack = explain.attack_shap(explain.shap_values(fitted["xgb"], test[cols].iloc[:3]))
+    fig, ax = plt.subplots()
+    explain.plot_waterfall(attack, 1, ax, max_display=5)
+    ticks = [t.get_text() for t in ax.get_yticklabels()]
+    assert len(ticks) == 5 and ticks[0] == f"{len(cols) - 4} đặc trưng còn lại"
+    top = int(np.argmax(np.abs(attack.values[1])))
+    assert ticks[-1] == f"{cols[top]} = {explain._fmt_value(attack.data[1, top])}"      # lớn nhất trên cùng
+    widths = [p.get_width() for p in ax.patches]
+    lefts = [p.get_x() for p in ax.patches]
+    assert lefts[0] == pytest.approx(attack.base_values[1])                       # bắt đầu ở giá trị nền
+    end = attack.base_values[1] + attack.values[1].sum()
+    assert lefts[-1] + widths[-1] == pytest.approx(end, abs=1e-4)                 # kết thúc ở f(x)
+    assert sum(widths) == pytest.approx(attack.values[1].sum(), abs=1e-4)
+    assert ax.get_xlabel().startswith("SHAP")
+    plt.close(fig)
+    assert explain._fmt_value(62.0) == "62" and explain._fmt_value(91.126) == "91.126"
+
+
+def test_contrast_shap_cong_ra_ti_so_xac_suat(fitted, flows):
+    _, test, cols = flows
+    X = test[cols].iloc[:20]
+    model = fitted["xgb"]
+    expl = explain.shap_values(model, X)
+    classes = [str(c) for c in model.classes_]
+    attack = [c for c in classes if c != config.BENIGN]
+    proba = model.predict_proba(X)
+    b = classes.index(config.BENIGN)
+
+    one = explain.contrast_shap(expl, attack[0])                  # một lớp cho mọi dòng
+    assert one.values.shape == (len(X), len(cols))
+    expected = np.log(proba[:, classes.index(attack[0])] / proba[:, b])
+    np.testing.assert_allclose(one.base_values + one.values.sum(axis=1), expected, atol=1e-4)
+
+    per_row = np.array([attack[i % len(attack)] for i in range(len(X))])  # mỗi dòng một lớp
+    pair = explain.contrast_shap(expl, per_row)
+    idx = [classes.index(c) for c in per_row]
+    expected = np.log(proba[np.arange(len(X)), idx] / proba[:, b])
+    np.testing.assert_allclose(pair.base_values + pair.values.sum(axis=1), expected, atol=1e-4)
+    np.testing.assert_allclose(pair.values[0], one.values[0], atol=1e-6)   # dòng 0: cùng lớp attack[0]
+
+    with pytest.raises(ValueError, match="KHONG_CO"):
+        explain.contrast_shap(expl, "KHONG_CO")
+    with pytest.raises(ValueError, match="nhiều đầu ra"):
+        explain.contrast_shap(explain.attack_shap(expl), attack[0])

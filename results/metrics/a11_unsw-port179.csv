@@ -1,0 +1,4 @@
+Attack,"train, MIN_TTL 254","test, bỏ sót"
+Benign,1270,0
+Exploits,1,0
+Fuzzers,1058,194
