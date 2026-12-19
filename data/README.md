@@ -119,3 +119,23 @@ import os
 os.environ["IDS_DATA_DIR"] = "/kaggle/input/<tên-dataset>"
 os.environ["IDS_RESULTS_DIR"] = "/kaggle/working/results"
 ```
+
+## 5. Flow đối kháng cho B12 → `data/processed/adv_{bộ}.parquet`
+
+Tạo bằng `make attack` (A12, `scripts/05_run_adversarial.py`); nằm trong `processed/` nên được tải lên Kaggle cùng thư mục này. Mẫu: 1.000 flow tấn công của tập test S2 mà SVM, RF và XGBoost đều phát hiện đúng (chọn ngẫu nhiên, seed 42). Mỗi flow bị tấn công greedy nhắm vào XGBoost với mọi cặp (threat, ε): 2 threat × 5 giá trị ε = 10.000 dòng mỗi bộ, gồm cả flow né được lẫn không né được.
+
+| Cột | Ý nghĩa |
+|---|---|
+| `row_id` | dòng gốc trong `data/processed/{bộ}.parquet`; giá trị trước khi bị tấn công tra theo cột này |
+| `Attack` | tên tấn công gốc |
+| `y_true` | họ tấn công thật (`label_family`). Mọi dòng đều là tấn công (`label_bin` = 1) |
+| `threat` | `volume`: chỉ tăng byte, số gói, thời lượng chiều gửi; `stack`: thêm TTL ban đầu và cửa sổ TCP của máy gửi (`src/attacks.py`, notebook A04 mục 1) |
+| `eps` | ε ∈ {0; 0,05; 0,1; 0,2; 0,5}: mỗi cột độ lớn tăng tối đa (1 + ε) lần |
+| `evaded` | True nếu XGBoost dự đoán Benign trên flow đã sửa: **lọc cột này để lấy các flow đã né** |
+| `y_clf_pred` | nhãn XGBoost dự đoán trên flow đã sửa (`benign` khi `evaded`) |
+| `score` | attack_score của XGBoost trên flow đã sửa (1 − P(Benign)) |
+| `queries` | số lần tấn công hỏi mô hình cho flow này, kể cả lần hỏi flow gốc |
+| 39 cột đặc trưng | giá trị thô sau tấn công (float), đúng tên và thứ tự của `preprocessing.feature_columns` |
+
+- Một flow xuất hiện ở nhiều dòng, mỗi (threat, ε) một dòng. Với `volume` và ε = 0, flow giữ nguyên và không dòng nào `evaded`, vì mẫu chỉ gồm flow đã bị phát hiện.
+- Không lưu trong `results/preds/`: các script của B đọc mọi file ở đó như dự đoán của một mô hình.

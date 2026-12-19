@@ -21,18 +21,15 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src import config, data, evaluate, preprocessing, splits, tracking  # noqa: E402
+from src import config, evaluate, preprocessing, splits, tracking  # noqa: E402
 from src.models import classifiers  # noqa: E402
 
 # Cách xử lý mất cân bằng mặc định: không xử lý ("none"). A6 chạy S1, S2 lần đầu với "class_weight"; A7 so sánh
 # bốn cách ở S2, chọn "none" (A02 mục 3, ý 5 của mục 5) rồi chạy lại S1, S2.
 IMBALANCE = classifiers.DEFAULT_IMBALANCE
 SAMPLING_STRATEGY = {"undersample": classifiers.undersample_strategy, "smote": classifiers.smote_strategy}
-# SVM và KNN không chạy nổi trên hàng triệu dòng: giới hạn số dòng train (kế hoạch mục 8.3).
-# Lấy mẫu phân tầng theo họ tấn công (data.sample_stratified): họ có không quá SUBSAMPLE_MIN_PER_CLASS dòng
-# giữ hết, họ lớn hơn được ít nhất chừng ấy dòng, phần còn lại chia theo tỉ lệ số dòng.
-MAX_TRAIN_ROWS = {"svm": 50_000, "knn": 100_000}
-SUBSAMPLE_MIN_PER_CLASS = 1_000
+# SVM và KNN không chạy nổi trên hàng triệu dòng: chỉ train trên mẫu phân tầng (classifiers.training_rows,
+# giới hạn classifiers.MAX_TRAIN_ROWS; kế hoạch mục 8.3).
 
 
 def select_scenarios(available: list[str], wanted: list[str] | None) -> list[str]:
@@ -40,14 +37,6 @@ def select_scenarios(available: list[str], wanted: list[str] | None) -> list[str
     if not wanted:
         return list(available)
     return [s for s in available if any(s == w or s.startswith(f"{w}-") for w in wanted)]
-
-
-def training_rows(train, model_name: str):
-    """Tập train của mô hình: toàn bộ, hoặc mẫu phân tầng nếu mô hình bị giới hạn số dòng."""
-    limit = MAX_TRAIN_ROWS.get(model_name)
-    if limit is None or len(train) <= limit:
-        return train
-    return data.sample_stratified(train, limit, by=config.LABEL_FAMILY, min_per_class=SUBSAMPLE_MIN_PER_CLASS)
 
 
 def rows_after_sampling(y, imbalance: str) -> int:
@@ -68,7 +57,7 @@ def run(dataset: str, scenario: str, model_names: list[str], imbalances: list[st
     y = classifiers.target_col(scenario)
     cols = preprocessing.feature_columns(train)
     for model_name in model_names:
-        fit_on = training_rows(train, model_name)
+        fit_on = classifiers.training_rows(train, model_name)
         for imbalance in imbalances or [IMBALANCE]:
             if compare and model_name == "knn" and imbalance == "class_weight":
                 print(f"{dataset} {scenario} knn class_weight: bỏ qua, giống hệt none", flush=True)

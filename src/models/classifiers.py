@@ -29,6 +29,9 @@ PREDICT_CHUNK_ROWS = 100_000          # predict_with_score: số dòng mỗi lư
 SAMPLER_STEP = "sample"               # tên bước lấy mẫu trong Pipeline (undersample, smote)
 SMOTE_K_NEIGHBORS = 5                 # SMOTE: số láng giềng cùng lớp dùng để nội suy
 XGB_PARAMS = {"n_estimators": 300, "learning_rate": 0.1, "max_depth": 8}   # tham số của A6
+# SVM và KNN không chạy nổi trên hàng triệu dòng: giới hạn số dòng train (kế hoạch mục 8.3, training_rows)
+MAX_TRAIN_ROWS = {"svm": 50_000, "knn": 100_000}
+SUBSAMPLE_MIN_PER_CLASS = 1_000       # training_rows: họ có không quá chừng này dòng giữ hết
 TUNE_SPLITS = 5                       # tune: số fold của Stratified K-fold
 TUNABLE_MODELS = ("xgb",)             # mô hình có không gian tìm kiếm trong tune (_suggest)
 # params của make_classifier đặt vào bước "model" của Pipeline; xgb, nb được bọc trong LabelEncodedClassifier
@@ -96,6 +99,21 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
     return model
 
 
+def training_rows(train, model_name: str):
+    """Tập train của mô hình: toàn bộ, hoặc mẫu phân tầng nếu mô hình bị giới hạn số dòng (MAX_TRAIN_ROWS).
+
+    Lấy mẫu phân tầng theo họ tấn công (data.sample_stratified): họ có không quá SUBSAMPLE_MIN_PER_CLASS dòng
+    giữ hết, họ lớn hơn được ít nhất chừng ấy dòng, phần còn lại chia theo tỉ lệ số dòng. Dùng chung cho
+    make classify (A6) và make attack (A12), để hai nơi train đúng một mô hình.
+    """
+    from src import data
+
+    limit = MAX_TRAIN_ROWS.get(model_name)
+    if limit is None or len(train) <= limit:
+        return train
+    return data.sample_stratified(train, limit, by=config.LABEL_FAMILY, min_per_class=SUBSAMPLE_MIN_PER_CLASS)
+
+
 def target_col(scenario: str) -> str:
     """Cột nhãn của một kịch bản: S4 so sánh hai mạng khác nhau nên dùng nhãn nhị phân (label_bin), các kịch
     bản khác dùng họ tấn công (label_family)."""
@@ -118,7 +136,7 @@ def undersample_strategy(y) -> dict:
     Benign hay thiếu tấn công. Nhãn Benign: 0 nếu nhãn là số (label_bin), "benign" nếu nhãn là chuỗi.
     """
     labels, counts = np.unique(np.asarray(y), return_counts=True)
-    is_benign = labels == _benign_label(labels)
+    is_benign = labels == benign_label(labels)
     n_benign, n_attack = int(counts[is_benign].sum()), int(counts[~is_benign].sum())
     if not is_benign.any() or n_attack == 0 or n_benign <= n_attack:
         return {}
@@ -134,7 +152,7 @@ def smote_strategy(y) -> dict:
     nguyên vì SMOTE cần đủ láng giềng trong cùng lớp; y thiếu Benign thì không sinh thêm dòng nào.
     """
     labels, counts = np.unique(np.asarray(y), return_counts=True)
-    is_benign = labels == _benign_label(labels)
+    is_benign = labels == benign_label(labels)
     n_attack_classes = int((~is_benign).sum())
     if not is_benign.any() or n_attack_classes == 0:
         return {}
@@ -296,7 +314,7 @@ def _suggest(trial, name: str) -> dict:
     raise ValueError(f"chưa có không gian tìm kiếm cho {name!r}")
 
 
-def _benign_label(classes):
+def benign_label(classes):
     """Nhãn của lớp Benign: 0 nếu nhãn là số (label_bin), "benign" nếu nhãn là chuỗi (label_family)."""
     return 0 if np.asarray(classes).dtype.kind in "biuf" else config.BENIGN
 
@@ -304,7 +322,7 @@ def _benign_label(classes):
 def _benign_index(classes) -> int:
     """Vị trí lớp Benign trong classes_."""
     classes = np.asarray(classes)
-    benign = _benign_label(classes)
+    benign = benign_label(classes)
     found = np.flatnonzero(classes == benign)
     if not found.size:
         raise ValueError(f"Mô hình không có lớp Benign {benign!r} (các lớp: {list(classes)})")
