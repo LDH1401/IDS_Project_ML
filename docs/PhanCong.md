@@ -77,19 +77,19 @@
 - [x] **A11 · Case study các ca bỏ sót** · tuần 4 · 🟡 · R3
   - [x] `explain.worst_misses`: 10–20 flow tấn công bị bỏ sót với độ tự tin cao · ca có attack_score thấp nhất, `balanced=True` lấy lần lượt theo họ; thêm `identical_counts` (flow giống hệt cả 39 cột trong train, theo nhãn) · `make cases` (`scripts/03_case_study.py`): XGBoost ở S2 cả hai bộ, 10 ca mỗi bộ, tổng hợp ca bỏ sót theo họ, SHAP lưu `results/shap/<bộ>_S2-misses_xgb.npz`, nhật ký task `A11`; khoảng 3 phút
   - [x] SHAP waterfall và nhận xét cho từng ca · `explain.contrast_shap` (SHAP của log(P(họ thật) / P(Benign)), cộng ra đúng tỉ số với XGBoost nhiều lớp) và `plot_waterfall`; mục 4 và ý 10–15 của `A03_shap_shortcut`, hình `a11_waterfall-unsw.png`, `a11_waterfall-cic2018.png` · UNSW: mọi ca bỏ sót và 99,5% ca báo nhầm có TTL 62/254, nhóm 2,4% Benign mà TTL không tách được (báo nhầm khoảng 20%); 166 ca bỏ sót có attack_score ≥ 0,5 vì xác suất chia cho nhiều họ, báo động theo score > 0,5 thì DR 94,40% → 95,77% · CIC-2018: 990/994 ca bỏ sót là Infilteration (75% DNS), 36,9% có bản sao giống hệt mang nhãn Benign trong train: nhãn nhiều khả năng gán theo máy nạn nhân và khung giờ
-- [ ] **A12 · Threat model và tấn công đối kháng (mức 1)** · tuần 4 · 🟡 · R4
-  - [x] Khai báo ràng buộc đặc trưng trong `configs/features.yaml`
-  - [ ] Kiểm tra định nghĩa chính xác của các cột dẫn xuất trong tài liệu NetFlow v2
-  - [ ] `attacks.project`: chỉ tăng, không vượt ε, giữ cột protected, tính lại cột derived; test trong `tests/test_attacks.py` chạy qua
-  - [ ] `attacks.random_attack` và `attacks.greedy_attack`
-  - [ ] Đường cong Recall theo ε cho SVM, RF, XGBoost (`plots.plot_recall_vs_eps`) → `results/metrics/a12_recall-vs-eps.csv`
-  - [ ] `scripts/05_run_adversarial.py` và notebook `A04_adversarial`
-  - [ ] Lưu các flow đã né được, giao cho B ở mốc tuần 4 để làm B12
-- [ ] **A13 · Phòng vệ đối kháng** · tuần 5 · 🟢 · R4
-  - [ ] `attacks.adversarial_training` lặp 2–3 vòng
-  - [ ] So sánh với tăng cường bằng nhiễu ngẫu nhiên cùng số mẫu
-  - [ ] Feature squeezing
-  - [ ] Bảng đánh đổi giữa độ bền và FPR
+- [x] **A12 · Threat model và tấn công đối kháng (mức 1)** · tuần 4 · 🟡 · R4
+  - [x] Khai báo ràng buộc đặc trưng trong `configs/features.yaml` · 19/12: 3 cột `attacker_controllable` (DURATION_IN, IN_BYTES, IN_PKTS), đều `increase_int`; thêm `attacker_settable` (TTL ban đầu, cửa sổ TCP) cho threat `stack`; FLOW_DURATION_MILLISECONDS chuyển sang `derived`
+  - [x] Kiểm tra định nghĩa chính xác của các cột dẫn xuất trong tài liệu NetFlow v2 · tài liệu nProbe, đối chiếu với mọi dòng S2 (`attacks.check_derived` → `a12_derived-check.csv`): SRC_TO_DST_AVG_THROUGHPUT = 8000 · ⌊IN_BYTES / (DURATION_IN + 1)⌋ đúng ở 97,9% (UNSW) và 86,0% (CIC-2018) dòng; SRC_TO_DST_SECOND_BYTES = IN_BYTES khi DURATION_IN < 1 s (98,1%, 87,4%); FLOW_DURATION_MILLISECONDS là thời lượng mang dấu âm bị tràn số (0 hoặc 4 294 967 − max(DURATION_IN, DURATION_OUT)), kẻ tấn công không tăng được
+  - [x] `attacks.project`: chỉ tăng, không vượt ε, giữ cột protected, tính lại cột derived; test trong `tests/test_attacks.py` chạy qua · thêm ràng buộc gói thêm mang `MIN_IP_PKT_LEN` byte và được đếm vào `NUM_PKTS_*`; dòng lệch công thức giữ độ lệch riêng; 15 test, cả bộ 194 test chạy qua
+  - [x] `attacks.random_attack` và `attacks.greedy_attack` · hai threat `volume` (chỉ tăng 3 cột) và `stack` (thêm TTL ban đầu, cửa sổ TCP, không giới hạn bởi ε); random thử 50 điểm mỗi flow; greedy thử các mức 25–100% giới hạn ε của từng cột, mọi cột ở mức tối đa và các giá trị đặt được (bản đầu chỉ cộng từng bước nhỏ, yếu hơn cả random)
+  - [x] Đường cong Recall theo ε cho SVM, RF, XGBoost (`plots.plot_recall_vs_eps`) → `results/metrics/a12_recall-vs-eps.csv` · hình `a12_recall-vs-eps.png`, mẫu 1.000 flow tấn công của test S2 mà cả ba mô hình đều phát hiện · `volume` gần như không ảnh hưởng (ε = 0,5: Recall XGBoost 0,958 ở UNSW, 0,999 ở CIC-2018); `stack` đủ để né: RF, XGBoost ở UNSW còn Recall 0 kể cả ε = 0 (đổi TTL ban đầu sang 32), cả ba mô hình ở CIC-2018 còn 0,08–0,09; greedy gần như không mạnh hơn random
+  - [x] `scripts/05_run_adversarial.py` và notebook `A04_adversarial` · `make attack` (A12 và A13, cả hai bộ) khoảng 21 phút; nhật ký task `A12`, `A13`; nhận xét ở mục 6, ý 1–5
+  - [x] Lưu các flow đã né được, giao cho B ở mốc tuần 4 để làm B12 · `data/processed/adv_{bộ}.parquet` (cấu trúc cột: `data/README.md` mục 5): 1.000 flow × 10 cặp (threat, ε) mỗi bộ, bị tấn công greedy nhắm XGBoost; cột `evaded` đánh dấu flow né được
+- [x] **A13 · Phòng vệ đối kháng** · tuần 5 · 🟢 · R4
+  - [x] `attacks.adversarial_training` lặp 2–3 vòng · 3 vòng, mỗi vòng tấn công greedy (`stack`, ε = 0,2) 2.000 flow tấn công của train · Recall dưới `stack` ε = 0,2: UNSW 0 → 0,094 → 0,922 → 0,988, CIC-2018 0,083 → 0,907 → 0,998 → 0,999; macro-F1, FPR gần như không đổi. Mỗi vòng kẻ tấn công đổi sang đường khác (UNSW: TTL → cửa sổ TCP → TTL kèm thêm byte; `a13_changes.csv`)
+  - [x] So sánh với tăng cường bằng nhiễu ngẫu nhiên cùng số mẫu · `attacks.noise_augmentation` · vòng 1 nhiễu tốt hơn hẳn (0,959 và 0,996 so với 0,094 và 0,907), vòng 3 kém hơn một chút (0,973 và 0,996 so với 0,988 và 0,999); FPR ở CIC-2018 lên 0,18%
+  - [x] Feature squeezing · `attacks.squeeze`, `make_squeezed` (làm tròn xuống lũy thừa của 2 các cột độ lớn) · không giúp gì với `stack` (Recall vẫn 0 và 0,085); thêm cách bỏ ba cột đặt được (MIN_TTL, MAX_TTL, TCP_WIN_MAX_IN): Recall dưới `stack` 0,962 và 0,982, macro-F1 giảm khoảng 0,004
+  - [x] Bảng đánh đổi giữa độ bền và FPR · `a13_defenses.csv`, hình `a13_defenses.png`, mục 4 và ý 6–8 của `A04_adversarial`
 - [ ] **A14 · (Tuỳ chọn) TabPFN** · tuần 5 · 🟢 · R4
   - [ ] Bỏ dấu `#` trước `tabpfn` trong `requirements.txt`
   - [ ] So sánh với XGBoost trên tập con ≤ 10 nghìn flow
@@ -181,7 +181,7 @@
 
 - [ ] **C1 · Chốt giao diện chung và bảng ánh xạ nhãn** · tuần 1 · 🔴 · R1
   - [x] Quy ước tên file và schema dữ liệu đã ghi trong `README.md` và `data/README.md`
-  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` · 15/12: đã chốt `label_mapping.yaml` (A4); `features.yaml` còn phần của A12 (`attacker_controllable`, `derived`) chờ kiểm tra định nghĩa cột dẫn xuất · đã chốt chuyển `DNS_QUERY_ID` sang `drop` (mã ngẫu nhiên làm khử trùng lặp bỏ sót bản trùng), chạy lại `make data`, `make splits`, notebook A01, B01
+  - [ ] Họp cuối tuần 1, chốt `configs/label_mapping.yaml` và `configs/features.yaml` · 15/12: đã chốt `label_mapping.yaml` (A4); `features.yaml` còn phần của A12 (`attacker_controllable`, `derived`) chờ kiểm tra định nghĩa cột dẫn xuất · đã chốt chuyển `DNS_QUERY_ID` sang `drop` (mã ngẫu nhiên làm khử trùng lặp bỏ sót bản trùng), chạy lại `make data`, `make splits`, notebook A01, B01 · 19/12 (A12): đã đối chiếu các cột dẫn xuất với mọi dòng S2; `features.yaml` thêm `attacker_settable`, FLOW_DURATION_MILLISECONDS chuyển từ `attacker_controllable` sang `derived`; chờ B xem lại để chốt
 - [ ] **C2 · Viết lý do chọn hai bộ dữ liệu** · tuần 2 · 🔴 · R1
   - [ ] Khoảng 0,5 trang trong chương Dữ liệu
 - [ ] **C3 · (Tuỳ chọn) Tấn công thích ứng nhắm cả hệ lai (mức 3)** · tuần 5 · 🟢 · R4

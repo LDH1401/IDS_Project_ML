@@ -24,16 +24,39 @@ shortcut_candidates:
   duration: [FLOW_DURATION_MILLISECONDS]   # lỗi tràn số, tỉ lệ khác nhau giữa các lớp (báo cáo mục 2.5.2)
   window: [TCP_WIN_MAX_IN, TCP_WIN_MAX_OUT]   # cửa sổ TCP: phụ thuộc hệ điều hành, công cụ của máy gửi như TTL (A9)
 
-# Kẻ tấn công chỉ được TĂNG các cột này (A12). increase_int: kết quả phải là số nguyên.
+# Kẻ tấn công chỉ được TĂNG các cột này (A12). increase_int: kết quả phải là số nguyên (cả 3 cột đều là số
+# nguyên ở mọi dòng dữ liệu). Mỗi cột tăng tối đa (1 + ε) lần giá trị gốc; cột bằng 0 không tăng được.
+# attacks.project ràng buộc thêm: mỗi gói thêm mang ít nhất MIN_IP_PKT_LEN byte (gói nhỏ nhất của flow) và được
+# đếm vào cột NUM_PKTS_* tương ứng. FLOW_DURATION_MILLISECONDS không nằm ở đây vì không phải thời lượng thật
+# (xem derived): kẻ tấn công không tăng được nó.
 attacker_controllable:
-  FLOW_DURATION_MILLISECONDS: increase    # chèn độ trễ giữa các gói
-  DURATION_IN: increase
-  IN_BYTES: increase                      # đệm thêm dữ liệu (padding)
-  IN_PKTS: increase_int                   # chia nhỏ payload thành nhiều gói
+  DURATION_IN: increase_int                   # chèn độ trễ giữa các gói của chiều gửi (ms)
+  IN_BYTES: increase_int                      # đệm thêm dữ liệu (padding)
+  IN_PKTS: increase_int                       # chia nhỏ payload thành nhiều gói
 
-# Cột dẫn xuất: phải tính lại sau khi nhiễu để nhất quán.
-# Kiểm tra định nghĩa chính xác của từng cột trong file mô tả đặc trưng NetFlow v2 trước khi cài đặt.
-derived: [SRC_TO_DST_AVG_THROUGHPUT, SRC_TO_DST_SECOND_BYTES]
+# Cột dẫn xuất: tính lại sau khi nhiễu để nhất quán (attacks.project). Định nghĩa theo tài liệu nProbe
+# (ntop.org/guides/nprobe/flow_information_elements.html), công thức đối chiếu với mọi dòng S2 ở notebook A04
+# mục 1 (attacks.check_derived):
+#   SRC_TO_DST_AVG_THROUGHPUT  "Src to dst average thpt (bps)" = 8000 · ⌊IN_BYTES / (DURATION_IN + 1)⌋ với
+#                              DURATION_IN tính bằng ms: đúng tuyệt đối ở 98% dòng của UNSW, 86% của CIC-2018
+#   SRC_TO_DST_SECOND_BYTES    "Bytes/sec (src->dst)" = IN_BYTES khi DURATION_IN dưới 1 giây (98%, 87%)
+# Dòng lệch công thức (nProbe gộp flow: giá trị lớn hơn công thức) giữ hệ số lệch riêng: giá trị gốc nhân tỉ lệ
+# thay đổi của công thức, phần thay đổi làm tròn về bội của 8000 (thông lượng) hoặc 1 (byte/giây).
+#   FLOW_DURATION_MILLISECONDS  không phải thời lượng thật: bằng 0 khi DURATION_IN = DURATION_OUT = 0 (99,99% các
+#                              dòng như vậy của UNSW, 99,6% của CIC-2018), còn lại là thời lượng mang dấu âm bị tràn
+#                              số, 4 294 967 − max(DURATION_IN, DURATION_OUT) hoặc nhỏ hơn 1 (gần như mọi dòng). Flow
+#                              dài thêm bao nhiêu thì cột này giảm bấy nhiêu: kẻ tấn công không tăng được nó.
+derived: [SRC_TO_DST_AVG_THROUGHPUT, SRC_TO_DST_SECOND_BYTES, FLOW_DURATION_MILLISECONDS]
+
+# Mở rộng threat model (A12, threat "stack"): cột do ngăn xếp mạng của chính máy tấn công quyết định, đặt
+# được bằng cấu hình hệ điều hành mà không hỏng cuộc tấn công. ε không giới hạn các cột này.
+#   initial_ttl: TTL ban đầu đặt thành một trong các giá trị mặc định phổ biến; MIN_TTL, MAX_TTL dịch cùng
+#                một lượng (số chặng tới cảm biến không đổi). Bỏ qua flow có MIN_TTL = 0 (không ghi TTL).
+#   tcp_window:  TCP_WIN_MAX_IN ("Max TCP Window (src->dst)", cửa sổ do máy gửi quảng bá) đặt thành một
+#                cửa sổ mặc định phổ biến; chỉ flow TCP có TCP_WIN_MAX_IN > 0.
+attacker_settable:
+  initial_ttl: [32, 64, 128, 255]
+  tcp_window: [8192, 14600, 29200, 64240, 65535]
 
 # Không được thay đổi: sửa các cột này sẽ làm hỏng chức năng của cuộc tấn công
 protected: [PROTOCOL, L7_PROTO, L4_DST_PORT, TCP_FLAGS, CLIENT_TCP_FLAGS, SERVER_TCP_FLAGS]
