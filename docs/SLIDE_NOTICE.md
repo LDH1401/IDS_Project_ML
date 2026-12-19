@@ -57,6 +57,7 @@
   - Nhưng ở S4 (`b11_conformal-s4-breakdown.png`), `iforest` nhảy lên **`11,6% / 42,9%`**, `ocsvm` **`72,3% / 69,4%`**, `lof` tới **`79,0%`** — minh hoạ sống động hậu quả của dịch chuyển phân phối (`AUC = 0,999999`).
 - **Chốt hạ kiến trúc hệ lai từ B13 (`b13_order-comparison.png`):**
   - Nếu xếp ngược **Lọc bất thường trước (`filter_first`)**, `DR` tổng sụp từ **`95,60% → 22,29%`** (UNSW S2) và **`94,26% → 16,94%`** (CIC S2)! Vậy **phải Phân loại trước (`combine`)**.
+- **B12, đối kháng mức 2 (`b12_recapture.png`; ghép với slide đối kháng của A nếu thiếu chỗ):** 1.000 flow tấn công mà XGBoost vốn bắt đúng, bị sửa TTL ban đầu và cửa sổ TCP (threat `stack`): XGBoost bị né ở **`100%`** (UNSW) và **`91,7%`** (CIC-2018). `Isolation Forest` chỉ bắt lại **`3,9%`** và **`11,6%`** số flow đã né (trước khi bị sửa, nó báo động `21,4%` số flow đó ở UNSW) → Recall của hệ lai trên mẫu chỉ **`3,9%`** và **`18,9%`**. Thông điệp: tầng bất thường **không** phải lớp phòng vệ đối kháng.
 
 ## Slide 14 & Slide 15 (Chung · Tổng hợp kết quả, hạn chế & Hướng phát triển)
 - **4 thông điệp tổng kết có số liệu cụ thể của B:**
@@ -64,3 +65,5 @@
   2. Hệ lai **Phân loại trước (`XGBoost`) → Bất thường sau (`Isolation Forest` + Conformal $\alpha=1\%$)** giữ nguyên DR tấn công đã biết (`≥ 94,3%` ở S2), cứu `S3-bruteforce` từ **`0,89% → 85,73%`** với khoảng `+1` điểm % FPR.
   3. **Điểm mù tự nhiên của NetFlow:** Tấn công giả dạng Benign như *Infilteration* (`S3-other`) chỉ bắt được `1,21%` dù dùng Supervised hay Unsupervised → cần kết hợp đặc trưng chuỗi thời gian / payload.
   4. **Chuyển mạng (S4) là bài toán dịch chuyển phân phối (`AUC ≈ 1,0`):** Cần hiệu chuẩn Conformal lại trực tiếp trên tập `cal` Benign tại chính mạng đích thay vì bê nguyên ngưỡng từ mạng phòng lab.
+  5. **Đối kháng (B12):** sửa TTL và cửa sổ TCP để né XGBoost cũng làm flow trông bình thường hơn với `Isolation Forest`, nên hệ lai chỉ còn Recall `3,9%` (UNSW) và `18,9%` (CIC-2018) trên mẫu.
+- **Hình và bảng tổng hợp (B15, `make report`, notebook `C01_results_summary`):** `results/figures/b15_s1-s4-drop.png` (Detection Rate và FPR theo S1 → S4, tô màu XGBoost, Isolation Forest, hệ lai); bảng macro-F1 `b15_main-table.csv` và Detection Rate/FPR `b15_dr-fpr.csv`. Khi trình bày: macro-F1 ở S3 của bộ phân loại và hệ lai bị chặn khoảng `0,5` (không thể gọi đúng tên họ chưa từng thấy) → so S3 bằng Detection Rate.

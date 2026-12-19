@@ -104,6 +104,7 @@
 ---
 
 ## Checklist đầu việc còn chờ Thành viên A để chốt đồ án (B15, B16)
-- [ ] **B12:** Nhận flow đối kháng từ A12 để chạy mục 3 `B05_conformal.ipynb` + sinh `b12_*.png`.
+- [x] **B12:** Nhận flow đối kháng từ A12 để chạy mục 3 `B05_conformal.ipynb` + sinh `b12_*.png` (19/12: `b12_recapture.csv`, `b12_recapture.png`; threat `stack`: Isolation Forest chỉ bắt lại 3,9% / 11,6% flow đã né XGBoost).
 - [x] **Đối chiếu A9 SHAP:** Liên kết top đặc trưng SHAP của A9 với bảng KS/Adv ở cuối `B04_shift_analysis.ipynb` (19/12, mục 3 và ý 4: 83,8% / 65,4% tổng |SHAP| ở S1 nằm trên các cột KS ≥ 0,5).
-- [ ] **B15 & B16:** Ghép kết quả A + B vào bảng tổng hợp toàn hệ thống, hình `b15_*.png`, viết hoàn chỉnh Google Docs và slide thuyết trình.
+- [x] **B15:** Ghép kết quả A + B vào bảng tổng hợp toàn hệ thống, hình `b15_*.png` (19/12: `make report` → `b15_main-table.csv`, `b15_dr-fpr.csv`, `b15_s1-s4-drop.png`; notebook `C01_results_summary` mục 1–3).
+- [ ] **B16:** Viết hoàn chỉnh Google Docs và slide thuyết trình.

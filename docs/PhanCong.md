@@ -162,10 +162,10 @@
 - [ ] **B14 · (Tuỳ chọn) Autoencoder hoặc bộ thứ ba NF-ToN-IoT-v2** · tuần 5 · 🟢 · R4 (chọn một)
   - [ ] Autoencoder so với Isolation Forest (bỏ dấu `#` trước `torch` trong `requirements.txt`)
   - [ ] Hoặc: train trên hai bộ, test trên bộ thứ ba
-- [ ] **B15 · Tổng hợp kết quả chính** · tuần 5 · 🔴 · R3
-  - [ ] `plots.plot_scenario_drop`
-  - [ ] `make report`: bảng mô hình × kịch bản (`b15_main-table.csv`), biểu đồ sụt giảm S1 → S4 (`b15_s1-s4-drop.png`)
-  - [ ] Notebook `C01_results_summary`
+- [x] **B15 · Tổng hợp kết quả chính** · tuần 5 · 🔴 · R3
+  - [x] `plots.plot_scenario_drop` · Detection Rate và FPR (trục log) theo S1 → S4, mỗi bộ một cột ô; tô màu XGBoost, Isolation Forest, hệ lai, các mô hình khác màu xám; `tests/test_report.py`
+  - [x] `make report`: bảng mô hình × kịch bản (`b15_main-table.csv`), biểu đồ sụt giảm S1 → S4 (`b15_s1-s4-drop.png`) · 19/12, khoảng 3 phút cho 200 file dự đoán; bảng chính gồm 7 bộ phân loại (cấu hình mặc định), 4 bộ phát hiện, hệ lai; thêm `b15_dr-fpr.csv` vì macro-F1 ở S3 của bộ phân loại bị chặn khoảng 0,5 · Detection Rate của XGBoost S1 → S4: 97,79% → 94,40% → 71,71% → 6,64% (UNSW), 96,05% → 94,22% → 10,90% → 1,15% (CIC-2018)
+  - [x] Notebook `C01_results_summary` · mục 1–3 và nhận xét; đối chiếu 144 file dự đoán của bảng chính với nhật ký: lệch 0; mục 4 (RQ1–RQ4) thuộc C4
 - [ ] **B16 · Viết báo cáo phần của B** · tuần 5 · 🔴
   - [ ] Dữ liệu
   - [ ] Phương pháp: bộ phát hiện bất thường, hệ lai

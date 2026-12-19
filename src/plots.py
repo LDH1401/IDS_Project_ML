@@ -36,8 +36,12 @@ FAMILY_COLORS = {
 DATASET_COLORS = {"unsw": "#2563EB", "cic2018": "#D97706"}
 # Màu cố định cho ba mô hình bị tấn công ở A12 (ba ô đầu của bảng màu tham chiếu, đạt kiểm tra mù màu cho mọi cặp);
 # TabPFN (A14) lấy ô thứ tư. Vàng tương phản thấp trên nền trắng (2,05:1) nên đường của nó luôn có nhãn ghi trực tiếp.
-MODEL_COLORS = {"xgb": "#257de0", "rf": "#f47230", "svm": "#00b894", "tabpfn": "#f2a600"}
-MODEL_NAMES = {"xgb": "XGBoost", "rf": "RF", "svm": "SVM", "tabpfn": "TabPFN"}
+# Isolation Forest và hệ lai (B15) lấy ô thứ năm, sáu; bộ ba XGBoost, Isolation Forest, hệ lai đạt kiểm tra mù màu
+# cho mọi cặp, hồng tương phản thấp (2,54:1) nên cũng luôn có nhãn ghi trực tiếp.
+MODEL_COLORS = {"xgb": "#257de0", "rf": "#f47230", "svm": "#00b894", "tabpfn": "#f2a600", "iforest": "#ee7fac",
+                "hybrid": "#008a17"}
+MODEL_NAMES = {"xgb": "XGBoost", "rf": "RF", "svm": "SVM", "tabpfn": "TabPFN", "iforest": "Isolation Forest",
+               "hybrid": "Hệ lai"}
 TEXT_INK, TEXT_INK2, GRID_INK = "#191919", "#666666", "#e7e7e7"
 
 _FIG_NAME = re.compile(r"^[abc]\d{1,2}_[a-z0-9-]+$")
@@ -68,12 +72,78 @@ def save_fig(fig, name: str) -> Path:
     return path
 
 
-def plot_scenario_drop(table):
-    """Biểu đồ đường macro-F1 theo kịch bản S1 → S4, mỗi mô hình một đường.  (B15)
+def plot_scenario_drop(tables, dataset_names: dict | None = None, scenario_labels: dict | None = None,
+                       highlight: tuple = ("xgb", "iforest", "hybrid"), log_metrics: tuple = ()):
+    """Thước đo của các mô hình theo kịch bản S1 → S4, mỗi mô hình một đường.  (B15)
 
-    table: DataFrame hàng = mô hình, cột = S1..S4. Trả về Figure.
+    tables: {tên thước đo: DataFrame hàng = (dataset, model), cột = các kịch bản theo thứ tự}, ví dụ
+    {"Detection Rate": ..., "FPR": ...}; một DataFrame thì coi là macro-F1. Mỗi thước đo một hàng ô, mỗi bộ dữ liệu
+    một cột ô. Mô hình trong highlight có màu riêng (MODEL_COLORS) và tên ở cuối đường; các mô hình khác là đường
+    xám mảnh. log_metrics: thước đo vẽ trục tung thang log (giá trị 0 vẽ ở đáy trục). scenario_labels: nhãn trục
+    hoành. Ô trống (NaN) làm đứt đường. Trả về Figure.
     """
-    raise NotImplementedError("B15: plot_scenario_drop")
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import FuncFormatter, PercentFormatter
+
+    if not isinstance(tables, dict):
+        tables = {"macro-F1": tables}
+    metrics = list(tables)
+    first = tables[metrics[0]]
+    present = set(first.index.get_level_values(0))
+    datasets = [d for d in config.DATASETS if d in present] + sorted(present - set(config.DATASETS))
+    scenarios = list(first.columns)
+    x = np.arange(len(scenarios))
+    shown = [m for m in highlight if m in set(first.index.get_level_values(1))]
+    fig, axes = plt.subplots(len(metrics), len(datasets), figsize=(6.2 * len(datasets), 3.4 * len(metrics)),
+                             sharex=True, squeeze=False)
+    for i, metric in enumerate(metrics):
+        log = metric in log_metrics
+        values = tables[metric]
+        flat = values.to_numpy(dtype=float)
+        floor = np.nanmin(flat[flat > 0]) / 2 if log else None
+        for j, dataset in enumerate(datasets):
+            ax = axes[i, j]
+            part = values.loc[dataset]
+            for model in [m for m in part.index if m not in highlight]:
+                y = part.loc[model].to_numpy(dtype=float)
+                ax.plot(x, np.maximum(y, floor) if log else y, color="#c8c8c8", lw=1.2, zorder=1)
+            ends = []
+            for model in [m for m in shown if m in part.index]:
+                y = part.loc[model].to_numpy(dtype=float)
+                y = np.maximum(y, floor) if log else y
+                ax.plot(x, y, color=MODEL_COLORS.get(model, TEXT_INK2), lw=2.2, marker="o", ms=6,
+                        markeredgecolor="white", markeredgewidth=1, zorder=3)
+                if np.isfinite(y[-1]):
+                    ends.append((np.log10(y[-1]) if log else y[-1], MODEL_NAMES.get(model, model)))
+            if log:                         # trục log trọn các bậc 10 chứa mọi giá trị của ô
+                shown_values = np.maximum(part.to_numpy(dtype=float), floor)
+                ax.set_yscale("log")
+                ax.set_ylim(10 ** np.floor(np.log10(np.nanmin(shown_values))) / 1.3,
+                            min(10 ** np.ceil(np.log10(np.nanmax(shown_values))), 1.0) * 1.3)
+                ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v * 100:g}%".replace(".", ",")))
+            else:
+                ax.set_ylim(-0.02, 1.05)
+                ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+            low, high = np.log10(ax.get_ylim()) if log else ax.get_ylim()
+            for v, name in _spread_centered(ends, gap=0.075 * (high - low), low=low, high=high):
+                ax.annotate(name, (x[-1], 10 ** v if log else v), xytext=(10, 0), textcoords="offset points",
+                            va="center", color=TEXT_INK, fontsize=9)
+            ax.set_xticks(x, [(scenario_labels or {}).get(s, s) for s in scenarios])
+            ax.set_xlim(-0.25, len(scenarios) - 1 + 0.9)
+            ax.grid(axis="y", color=GRID_INK, alpha=1)
+            ax.grid(axis="x", visible=False)
+            ax.tick_params(which="both", colors=TEXT_INK2, length=0)
+            ax.spines["left"].set_visible(False)
+            ax.spines["bottom"].set_color("#c2c2c2")
+            ax.set_title(f"{(dataset_names or {}).get(dataset, dataset)} · {metric}", loc="left", fontsize=10,
+                         color=TEXT_INK)
+    handles = [Line2D([], [], color=MODEL_COLORS.get(m, TEXT_INK2), lw=2.2, marker="o", ms=6,
+                      markeredgecolor="white", label=MODEL_NAMES.get(m, m)) for m in shown]
+    handles.append(Line2D([], [], color="#c8c8c8", lw=1.2, label="các mô hình khác"))
+    fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 1.03))
+    fig.tight_layout()
+    return fig
 
 
 def plot_recall_vs_eps(table, dataset_names: dict | None = None, threat_names: dict | None = None):
@@ -321,6 +391,23 @@ def plot_recapture(table, dataset_names: dict | None = None, detector_names: dic
     fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 1.1))
     fig.tight_layout()
     return fig
+
+
+def _spread_centered(points: list[tuple], gap: float, low: float = -np.inf, high: float = np.inf) -> list[tuple]:
+    """Như _spread, nhưng mỗi cụm nhãn bị giãn được dời lại cho tâm cụm trùng tâm các điểm gốc của nó."""
+    placed = _spread(points, gap, low, high)
+    original = sorted(p[0] for p in points)
+    ys = [p[0] for p in placed]
+    start = 0
+    for k in range(1, len(ys) + 1):
+        if k == len(ys) or ys[k] - ys[k - 1] > gap + 1e-9:          # hết một cụm: [start, k)
+            shift = np.mean(original[start:k]) - np.mean(ys[start:k])
+            shift = min(max(shift, low - ys[start]), high - ys[k - 1])
+            if start > 0:
+                shift = max(shift, ys[start - 1] + gap - ys[start])
+            ys[start:k] = [y + shift for y in ys[start:k]]
+            start = k
+    return [(y, *p[1:]) for y, p in zip(ys, placed)]
 
 
 def _spread(points: list[tuple], gap: float, low: float = -np.inf, high: float = np.inf) -> list[tuple]:
