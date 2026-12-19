@@ -288,3 +288,61 @@ def test_cot_nhan_theo_kich_ban():
     assert classifiers.target_col("S4") == config.LABEL_BIN                 # S4: hai mạng khác nhau, nhãn nhị phân
     for scenario in ("S1", "S2", "S3-dos"):
         assert classifiers.target_col(scenario) == config.LABEL_FAMILY
+
+
+def test_tabpfn_ngoai_make_classify_tien_xu_ly_khong_one_hot(flows):
+    # A14: tabpfn là mô hình tuỳ chọn, make classify (MODEL_NAMES) không chạy nó
+    pytest.importorskip("tabpfn")
+    train, test, cols = flows
+    assert "tabpfn" in classifiers.OPTIONAL_MODELS and "tabpfn" not in classifiers.MODEL_NAMES
+    model = classifiers.make_classifier("tabpfn")
+    assert [step for step, _ in model.steps] == ["columns", "model"]
+    expected = preprocessing.build_preprocessor(kind="tree", one_hot=False).fit(train[cols]).transform(test[cols])
+    got = classifiers.preprocessor(model).fit(train[cols]).transform(test[cols])
+    pd.testing.assert_frame_equal(got, expected)
+    assert sorted(got.columns) == sorted(cols)                         # không one-hot: đúng các cột đầu vào
+    tabpfn = model[-1]
+    assert tabpfn.n_estimators == classifiers.TABPFN_PARAMS["n_estimators"]
+    assert tabpfn.ignore_pretraining_limits and not tabpfn.balance_probabilities
+    assert classifiers.make_classifier("tabpfn", imbalance="class_weight")[-1].balance_probabilities
+    assert classifiers.make_classifier("tabpfn", params={"n_estimators": 1})[-1].n_estimators == 1
+    assert classifiers.MAX_TRAIN_ROWS["tabpfn"] == 10_000                # giới hạn train của TabPFN v2
+
+
+def test_tabpfn_du_doan_nhan_ho_tan_cong(flows):
+    # Cần trọng số TabPFN v2 trong cache (tải ở lần fit đầu tiên, 29 MB): không có thì bỏ qua, test không tự tải
+    pytest.importorskip("tabpfn")
+    from pathlib import Path
+    model = classifiers.make_classifier("tabpfn", params={"n_estimators": 1})
+    if not Path(model[-1].model_path).exists():
+        pytest.skip("chưa có trọng số TabPFN v2 trong cache (chạy make tabpfn một lần để tải)")
+    train, test, cols = flows
+    train, test = train.iloc[:200], test.iloc[:100]                    # TabPFN trên CPU chậm: dữ liệu nhỏ
+    model.fit(train[cols], train[config.LABEL_FAMILY])
+    y_pred, score = classifiers.predict_with_score(model, test[cols])
+    assert set(y_pred) <= set(train[config.LABEL_FAMILY])
+    assert score.min() >= 0 and score.max() <= 1
+    assert roc_auc_score(test[config.LABEL_BIN], score) > 0.9
+
+
+def test_ve_duong_cong_hoc():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from src import plots
+
+    rows = [{"dataset": ds, "model": model, "n_train": n, "seed": seed, "macro_f1": 0.5 + n / 1e5 + seed / 1e3}
+            for ds in config.DATASETS for n in (1_000, 3_000, 10_000) for model, seeds in
+            (("tabpfn", (42,)), ("xgb", (42, 43, 44))) for seed in seeds]
+    rows += [{"dataset": ds, "model": "xgb", "n_train": 400_000, "seed": np.nan, "macro_f1": 0.9}
+             for ds in config.DATASETS]                                  # mốc: toàn bộ train
+    fig = plots.plot_learning_curve(pd.DataFrame(rows))
+    axes = [ax for ax in fig.axes if ax.get_title(loc="left")]
+    assert [ax.get_title(loc="left") for ax in axes] == list(config.DATASETS)
+    labels = {t.get_text() for t in axes[0].texts}
+    assert {"TabPFN", "XGBoost", "XGBoost, toàn bộ train (400.000 dòng)"} <= labels
+    xgb = [line for line in axes[0].lines if line.get_color() == plots.MODEL_COLORS["xgb"]][0]
+    assert list(xgb.get_ydata()) == pytest.approx([0.5 + n / 1e5 + 0.042 for n in (1_000, 3_000, 10_000)])  # seed 42
+    assert len(axes[0].collections) == 1                 # dải chỉ cho XGBoost (nhiều seed)
+    assert len(fig.legends) == 1
+    plt.close(fig)

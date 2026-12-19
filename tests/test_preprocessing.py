@@ -253,6 +253,22 @@ def test_preprocessor_tree_chan_gia_tri_vuot_float32():
     pd.testing.assert_series_equal(out["SRC_TO_DST_SECOND_BYTES"].iloc[1:], X["SRC_TO_DST_SECOND_BYTES"].iloc[1:])
 
 
+def test_preprocessor_tree_khong_one_hot_giu_phan_nguyen_ma_giao_thuc():
+    # one_hot=False (TabPFN, A14): đúng các cột đầu vào; PROTOCOL, L7_PROTO lấy phần nguyên; vẫn chặn FLOAT32_MAX
+    X, y = _xy()
+    X.loc[X.index[:100], "L7_PROTO"] = 7.178
+    X.loc[X.index[0], "SRC_TO_DST_SECOND_BYTES"] = 6.6e304
+    out = preprocessing.build_preprocessor("tree", one_hot=False).fit_transform(X, y)
+    assert sorted(out.columns) == sorted(X.columns)
+    for col in ("PROTOCOL", "L7_PROTO"):
+        assert (out[col].to_numpy() == np.floor(X[col].to_numpy())).all()
+    assert out["SRC_TO_DST_SECOND_BYTES"].iloc[0] == preprocessing.FLOAT32_MAX
+    rest = [c for c in X.columns if c not in ("PROTOCOL", "L7_PROTO", "SRC_TO_DST_SECOND_BYTES")]
+    pd.testing.assert_frame_equal(out[rest], X[rest], check_dtype=False)
+    with pytest.raises(ValueError, match="one_hot"):
+        preprocessing.build_preprocessor("distance", one_hot=False)
+
+
 def test_preprocessor_distance_log1p_chuan_hoa_theo_train():
     X, y = _xy(600, seed=0)
     X_test, _ = _xy(300, seed=1)

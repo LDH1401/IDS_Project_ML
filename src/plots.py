@@ -34,9 +34,10 @@ FAMILY_COLORS = {
     "bruteforce": "#e377c2",
 }
 DATASET_COLORS = {"unsw": "#2563EB", "cic2018": "#D97706"}
-# Màu cố định cho ba mô hình bị tấn công ở A12 (ba ô đầu của bảng màu tham chiếu, đạt kiểm tra mù màu cho mọi cặp)
-MODEL_COLORS = {"xgb": "#257de0", "rf": "#f47230", "svm": "#00b894"}
-MODEL_NAMES = {"xgb": "XGBoost", "rf": "RF", "svm": "SVM"}
+# Màu cố định cho ba mô hình bị tấn công ở A12 (ba ô đầu của bảng màu tham chiếu, đạt kiểm tra mù màu cho mọi cặp);
+# TabPFN (A14) lấy ô thứ tư. Vàng tương phản thấp trên nền trắng (2,05:1) nên đường của nó luôn có nhãn ghi trực tiếp.
+MODEL_COLORS = {"xgb": "#257de0", "rf": "#f47230", "svm": "#00b894", "tabpfn": "#f2a600"}
+MODEL_NAMES = {"xgb": "XGBoost", "rf": "RF", "svm": "SVM", "tabpfn": "TabPFN"}
 TEXT_INK, TEXT_INK2, GRID_INK = "#191919", "#666666", "#e7e7e7"
 
 _FIG_NAME = re.compile(r"^[abc]\d{1,2}_[a-z0-9-]+$")
@@ -189,6 +190,76 @@ def plot_defenses(table, recall_col: str, dataset_names: dict | None = None,
             ax.spines["bottom"].set_color("#c2c2c2")
             ax.set_title(f"{(dataset_names or {}).get(dataset, dataset)} · {name}", loc="left", fontsize=10,
                          color=TEXT_INK)
+    fig.tight_layout()
+    return fig
+
+
+def plot_learning_curve(table, metric: str = "macro_f1", metric_name: str = "macro-F1",
+                        dataset_names: dict | None = None, reference_notes: dict | None = None,
+                        xlabel: str = "số dòng train (thang log)"):
+    """metric theo số dòng train, mỗi mô hình một đường; đường đứt là mô hình train trên toàn bộ train.  (A14)
+
+    table: mỗi dòng một lần train với cột dataset, model, n_train, seed và metric, ví dụ
+    results/metrics/a14_tabpfn-vs-xgb.csv. Dòng có seed trống là mốc (toàn bộ train): đường ngang nét đứt màu xám,
+    nhãn ghi số dòng train, thêm reference_notes[bộ] nếu có (ví dụ tỉ lệ Benign). Các dòng còn lại: đường nối kết
+    quả ở seed nhỏ nhất của mỗi cỡ (tập con dùng chung cho mọi mô hình); mô hình có nhiều seed ở một cỡ thì thêm
+    dải nhạt từ nhỏ nhất đến lớn nhất. Mỗi bộ dữ liệu một ô, trục hoành theo thang log, tên mô hình ghi ở cuối
+    đường. Trả về Figure.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    datasets = [d for d in config.DATASETS if d in set(table["dataset"])] or sorted(set(table["dataset"]))
+    fig, axes = plt.subplots(1, len(datasets), figsize=(5.4 * len(datasets), 3.8), squeeze=False)
+    bands = {}
+    for ax, dataset in zip(axes[0], datasets):
+        part = table[table["dataset"] == dataset]
+        subsets, full = part[part["seed"].notna()], part[part["seed"].isna()]
+        models = [m for m in MODEL_COLORS if m in set(subsets["model"])]
+        models += sorted(set(subsets["model"]) - set(models))
+        ends = []
+        for model in models:
+            rows = subsets[subsets["model"] == model]
+            color = MODEL_COLORS.get(model, TEXT_INK2)
+            spread = rows.groupby("n_train")[metric].agg(["min", "max", "size"])
+            if (spread["size"] > 1).any():
+                ax.fill_between(spread.index, spread["min"], spread["max"], color=color, alpha=0.18, lw=0)
+                bands[model] = int(spread["size"].max())
+            line = rows.loc[rows.groupby("n_train")["seed"].idxmin()].sort_values("n_train")
+            ax.plot(line["n_train"], line[metric], "-", color=color, lw=2, marker="o", ms=7,
+                    markeredgecolor="white", markeredgewidth=1.5, zorder=3)
+            ends.append((line[metric].iloc[-1], MODEL_NAMES.get(model, model), line["n_train"].iloc[-1]))
+        low, high = ax.get_ylim()
+        for _, row in full.iterrows():
+            ax.axhline(row[metric], color="#9a9a9a", lw=1.5, ls="--", zorder=1)
+            count = f"{row['n_train']:,.0f}".replace(",", ".")
+            note = (reference_notes or {}).get(dataset, "")
+            ax.annotate(f"{MODEL_NAMES.get(row['model'], row['model'])}, toàn bộ train ({count} dòng{note})",
+                        (0.01, row[metric]), xycoords=("axes fraction", "data"), xytext=(0, 4),
+                        textcoords="offset points", color=TEXT_INK2, fontsize=9)
+            low, high = min(low, row[metric]), max(high, row[metric])
+        for y, name, x in _spread(ends, gap=0.06 * (high - low)):
+            ax.annotate(name, (x, y), xytext=(8, 0), textcoords="offset points", va="center", color=TEXT_INK,
+                        fontsize=9)
+        sizes = sorted(set(subsets["n_train"]))
+        ax.set_xscale("log")
+        ax.set_xticks(sizes, [f"{n:,}".replace(",", ".") for n in sizes])
+        ax.minorticks_off()
+        ax.set_xlim(sizes[0] / 1.4, sizes[-1] * 2.2)
+        ax.set_ylim(low - 0.05 * (high - low), high + 0.12 * (high - low))
+        ax.grid(axis="y", color=GRID_INK, alpha=1)
+        ax.grid(axis="x", visible=False)
+        ax.tick_params(colors=TEXT_INK2, length=0)
+        ax.spines["left"].set_visible(False)
+        ax.spines["bottom"].set_color("#c2c2c2")
+        ax.set_title((dataset_names or {}).get(dataset, dataset), loc="left", fontsize=10, color=TEXT_INK)
+        ax.set_xlabel(xlabel, color=TEXT_INK2)
+        ax.set_ylabel(metric_name, color=TEXT_INK2)
+    handles = [Patch(color=MODEL_COLORS.get(m, TEXT_INK2), alpha=0.18,
+                     label=f"{MODEL_NAMES.get(m, m)}: thấp nhất – cao nhất trên {k} tập con khác nhau")
+               for m, k in bands.items()]
+    if handles:
+        fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 1.06))
     fig.tight_layout()
     return fig
 

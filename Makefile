@@ -5,15 +5,16 @@
 # Giá trị SHAP:            make shap        (A9, XGBoost ở S1, S4)
 # Loại bỏ shortcut:        make ablation    (A10, XGBoost ở S1, S2, S4)
 # Case study bỏ sót:       make cases       (A11, XGBoost ở S2)
+# TabPFN so với XGBoost:   make tabpfn      (A14, S2, train ≤ 10 nghìn flow; không có GPU: khoảng 2 giờ)
 # Chỉ một số kịch bản:     make classify SCENARIOS="S1 S2"   (S3 = mọi S3-<họ>)
 # Kiểm tra tự động:        make test
 # Dùng Python khác:        make all PYTHON=.venv/bin/python
 
 PYTHON ?= python
 
-.PHONY: all setup test data splits classify imbalance tune shap ablation cases anomaly attack report
+.PHONY: all setup test data splits classify imbalance tune tabpfn shap ablation cases anomaly attack report
 
-all: data splits classify imbalance tune shap ablation cases anomaly attack report
+all: data splits classify imbalance tune tabpfn shap ablation cases anomaly attack report
 
 setup: ; $(PYTHON) -m pip install -r requirements.txt
 test: ; $(PYTHON) -m pytest
@@ -22,6 +23,7 @@ splits: ; $(PYTHON) scripts/02_make_splits.py
 classify: ; $(PYTHON) scripts/03_run_classifiers.py $(if $(SCENARIOS),--scenarios $(SCENARIOS))
 imbalance: ; $(PYTHON) scripts/03_run_classifiers.py --scenarios S2 --imbalance none class_weight undersample smote
 tune: ; $(PYTHON) scripts/03_tune_classifier.py
+tabpfn: ; $(PYTHON) scripts/03_run_tabpfn.py
 shap: ; $(PYTHON) scripts/03_explain_shap.py
 ablation: ; $(PYTHON) scripts/03_shortcut_ablation.py
 cases: ; $(PYTHON) scripts/03_case_study.py
