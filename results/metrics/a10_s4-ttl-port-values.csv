@@ -1,0 +1,25 @@
+train,nhãn,cột,giá trị,tỉ lệ trong nhãn,SHAP của nhóm
+unsw,benign,MIN_TTL,128,0.5175,2.2925
+unsw,benign,MIN_TTL,0,0.2349,-0.3914
+unsw,benign,MIN_TTL,100,0.0322,1.4547
+unsw,benign,L4_DST_PORT,443,0.3675,-0.3691
+unsw,benign,L4_DST_PORT,53,0.2361,0.6704
+unsw,benign,L4_DST_PORT,3389,0.1689,-1.0367
+unsw,tấn công,MIN_TTL,63,0.4757,1.5771
+unsw,tấn công,MIN_TTL,127,0.3436,1.8909
+unsw,tấn công,MIN_TTL,128,0.0845,1.8985
+unsw,tấn công,L4_DST_PORT,80,0.6801,0.2838
+unsw,tấn công,L4_DST_PORT,22,0.1433,0.2445
+unsw,tấn công,L4_DST_PORT,53,0.0742,0.6787
+cic2018,benign,MIN_TTL,31,0.9659,-1.1432
+cic2018,benign,MIN_TTL,254,0.0145,-1.7417
+cic2018,benign,MIN_TTL,62,0.0096,1.0561
+cic2018,benign,L4_DST_PORT,6881,0.0180,-1.6679
+cic2018,benign,L4_DST_PORT,80,0.0145,0.9451
+cic2018,benign,L4_DST_PORT,21,0.0128,1.3460
+cic2018,tấn công,MIN_TTL,254,0.6996,-2.5392
+cic2018,tấn công,MIN_TTL,62,0.2960,1.6740
+cic2018,tấn công,MIN_TTL,0,0.0040,-1.0273
+cic2018,tấn công,L4_DST_PORT,80,0.3552,0.9203
+cic2018,tấn công,L4_DST_PORT,0,0.2640,0.4783
+cic2018,tấn công,L4_DST_PORT,25,0.0816,0.6369

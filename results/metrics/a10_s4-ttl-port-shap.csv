@@ -1,0 +1,5 @@
+train,test,nhãn,số flow,SHAP của TTL,SHAP của cổng đích
+unsw,cic2018,benign,6496,1.2716,-0.2357
+unsw,cic2018,tấn công,3504,1.5008,0.1563
+cic2018,unsw,benign,7500,-1.1317,-1.4515
+cic2018,unsw,tấn công,2500,-1.2872,0.2425

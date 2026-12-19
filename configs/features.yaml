@@ -22,6 +22,7 @@ shortcut_candidates:
   port: [L4_DST_PORT]
   l7: [L7_PROTO]
   duration: [FLOW_DURATION_MILLISECONDS]   # lỗi tràn số, tỉ lệ khác nhau giữa các lớp (báo cáo mục 2.5.2)
+  window: [TCP_WIN_MAX_IN, TCP_WIN_MAX_OUT]   # cửa sổ TCP: phụ thuộc hệ điều hành, công cụ của máy gửi như TTL (A9)
 
 # Kẻ tấn công chỉ được TĂNG các cột này (A12). increase_int: kết quả phải là số nguyên.
 attacker_controllable:
