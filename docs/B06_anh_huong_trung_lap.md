@@ -3,6 +3,8 @@
 > **Notebook:** [notebooks/B03_scenarios_s3_s4.ipynb](file:///d:/IDS_Project_ML/notebooks/B03_scenarios_s3_s4.ipynb) (Mục 1)  
 > **Bảng & Hình:** [b6_s1-vs-s2.csv](file:///d:/IDS_Project_ML/results/metrics/b6_s1-vs-s2.csv), [b6_s1-vs-s2-by-family.csv](file:///d:/IDS_Project_ML/results/metrics/b6_s1-vs-s2-by-family.csv), `results/figures/b6_s1-vs-s2.png`, `b6_s1-vs-s2-by-family.png`
 
+> **Cập nhật 19/12:** số liệu dưới đây là của bản chạy ngày 18/12, khi bộ phân loại (và XGBoost trong hệ lai) còn dùng `class_weight="balanced"`. Từ A7, mặc định là `DEFAULT_IMBALANCE = "none"`; số mới nằm ở phần nhận xét của notebook B02, B03, B05, các file `results/metrics/b*.csv` và bản tóm tắt `docs/B_report.md`. Số của các bộ phát hiện bất thường (B5, B11) và B10 không đổi.
+
 ---
 
 ## 1. Vì sao phải so sánh S1 và S2?

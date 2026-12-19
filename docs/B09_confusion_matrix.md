@@ -3,6 +3,8 @@
 > Tài liệu giải thích phần thực nghiệm **B9**: đọc hiểu ma trận nhầm lẫn chuẩn hoá theo hàng trên S2 (đa lớp), S3 (`cic2018 S3-bruteforce`) và S4 (nhị phân).
 > File liên quan: [B03_scenarios_s3_s4.ipynb](file:///d:/IDS_Project_ML/notebooks/B03_scenarios_s3_s4.ipynb), [b9_top-confusions.csv](file:///d:/IDS_Project_ML/results/metrics/b9_top-confusions.csv), [b9_confusion-s2.png](file:///d:/IDS_Project_ML/results/figures/b9_confusion-s2.png), [b9_confusion-s3-s4.png](file:///d:/IDS_Project_ML/results/figures/b9_confusion-s3-s4.png).
 
+> **Cập nhật 19/12:** số liệu dưới đây là của bản chạy ngày 18/12, khi bộ phân loại (và XGBoost trong hệ lai) còn dùng `class_weight="balanced"`. Từ A7, mặc định là `DEFAULT_IMBALANCE = "none"`; số mới nằm ở phần nhận xét của notebook B02, B03, B05, các file `results/metrics/b*.csv` và bản tóm tắt `docs/B_report.md`. Số của các bộ phát hiện bất thường (B5, B11) và B10 không đổi.
+
 ---
 
 ## 1. Tại sao phải dùng Ma trận nhầm lẫn chuẩn hoá theo hàng (Row-normalized)?

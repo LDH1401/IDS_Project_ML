@@ -3,6 +3,8 @@
 > Tài liệu giải thích dễ hiểu cho phần thực nghiệm **B8** trên bộ dữ liệu 39 đặc trưng (đã bỏ `DNS_QUERY_ID`), chạy trên đầy đủ **7 mô hình có giám sát (A6)**, **4 mô hình bất thường (B5)** và **Hệ lai 2 tầng (B7)**.
 > File mã nguồn / kết quả liên quan: [B03_scenarios_s3_s4.ipynb](file:///d:/IDS_Project_ML/notebooks/B03_scenarios_s3_s4.ipynb), [b8_s3-zeroday.csv](file:///d:/IDS_Project_ML/results/metrics/b8_s3-zeroday.csv), [b8_s4-cross-dataset.csv](file:///d:/IDS_Project_ML/results/metrics/b8_s4-cross-dataset.csv).
 
+> **Cập nhật 19/12:** số liệu dưới đây là của bản chạy ngày 18/12, khi bộ phân loại (và XGBoost trong hệ lai) còn dùng `class_weight="balanced"`. Từ A7, mặc định là `DEFAULT_IMBALANCE = "none"`; số mới nằm ở phần nhận xét của notebook B02, B03, B05, các file `results/metrics/b*.csv` và bản tóm tắt `docs/B_report.md`. Số của các bộ phát hiện bất thường (B5, B11) và B10 không đổi.
+
 ---
 
 ## 1. Mục tiêu của B8: Giả lập hai bài toán khó nhất ngoài thực tế

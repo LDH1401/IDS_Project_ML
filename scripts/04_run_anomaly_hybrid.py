@@ -21,7 +21,10 @@ ALPHA = 0.01               # FPR tối đa do bộ phát hiện bất thường 
 def run(dataset: str, scenario: str, detector_name: str,
         skip_hybrid: bool = False, hybrid_only: bool = False) -> None:
     parts = splits.load_scenario(dataset, scenario)
-    train, cal, test = parts["train"], parts["cal"], parts["test"]
+    train = parts.pop("train")
+    benign_train = train[train[config.LABEL_BIN] == 0]
+    cal, test = parts["cal"], parts["test"]
+    del parts, train                    # chỉ giữ Benign của train: bớt vài trăm MB RAM khi fit (S1 của UNSW)
     det_path = tracking.pred_path(dataset, scenario, detector_name)
 
     if hybrid_only and det_path.exists():
@@ -30,7 +33,6 @@ def run(dataset: str, scenario: str, detector_name: str,
         pvalues = 1.0 - saved["score"].to_numpy()
         metrics = evaluate.evaluate(test[config.LABEL_BIN], saved["y_pred"], saved["score"])
     else:
-        benign_train = train[train[config.LABEL_BIN] == 0]
         cols = preprocessing.feature_columns(benign_train)
         detector = anomaly.make_detector(detector_name)
         detector.fit(benign_train[cols])
@@ -49,7 +51,7 @@ def run(dataset: str, scenario: str, detector_name: str,
             "B", "B5", dataset, scenario, detector_name,
             params={"alpha": ALPHA}, metrics=metrics,
         )
-        del benign_train, detector
+        del detector
 
     # Hệ lai: phân loại trước, bất thường sau
     if detector_name == HYBRID_DETECTOR and not skip_hybrid:
@@ -73,8 +75,9 @@ def run(dataset: str, scenario: str, detector_name: str,
                 metrics=metrics,
             )
 
-    print(f"{dataset} {scenario} {detector_name}: DR={metrics['detection_rate']:.4f}, FPR={metrics['fpr']:.4f}")
-    del parts, train, cal, test, pvalues
+    print(f"{dataset} {scenario} {detector_name}: DR={metrics['detection_rate']:.4f}, FPR={metrics['fpr']:.4f}",
+          flush=True)
+    del benign_train, cal, test, pvalues
     gc.collect()
 
 
