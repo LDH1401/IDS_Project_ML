@@ -264,6 +264,65 @@ def plot_learning_curve(table, metric: str = "macro_f1", metric_name: str = "mac
     return fig
 
 
+def plot_recapture(table, dataset_names: dict | None = None, detector_names: dict | None = None,
+                   alpha: float | None = None):
+    """Tỉ lệ bộ phát hiện bất thường báo động trên các flow đã né bộ phân loại, trước và sau khi bị sửa.  (B12)
+
+    table: mỗi dòng một (dataset, detector) với cột n_evaded, alert_before_evaded (báo động trên flow gốc) và
+    recapture_rate (báo động trên flow đã sửa, tức tỉ lệ bị bắt lại), ví dụ results/metrics/b12_recapture.csv đã lọc
+    một threat và một ε. Mỗi bộ dữ liệu một ô, mỗi bộ phát hiện một hàng theo thứ tự dòng của table: chấm rỗng là
+    trước, chấm đặc là sau, nhãn trên chấm đặc ghi tỉ lệ sau. alpha: đường đứt ở mức báo động giả danh nghĩa trên
+    Benign.
+    Trả về Figure.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import PercentFormatter
+
+    datasets = [d for d in config.DATASETS if d in set(table["dataset"])] or sorted(set(table["dataset"]))
+    detectors = list(dict.fromkeys(table["detector"]))
+    after_color = COLORS["unknown"]          # flow bị bắt lại thành cảnh báo "chưa xác định" của hệ lai
+    right = max(table["alert_before_evaded"].max(), table["recapture_rate"].max(), alpha or 0) * 1.2
+    y = np.arange(len(detectors))
+    fig, axes = plt.subplots(1, len(datasets), figsize=(5.4 * len(datasets), 0.5 * len(detectors) + 1.5),
+                             sharey=True, squeeze=False)
+    for ax, dataset in zip(axes[0], datasets):
+        part = table[table["dataset"] == dataset].set_index("detector").reindex(detectors)
+        before, after = part["alert_before_evaded"].to_numpy(), part["recapture_rate"].to_numpy()
+        ax.hlines(y, np.minimum(before, after), np.maximum(before, after), color="#c2c2c2", lw=2, zorder=1)
+        ax.scatter(before, y, s=64, facecolor="white", edgecolor="#9a9a9a", linewidth=1.6, zorder=2)
+        ax.scatter(after, y, s=64, color=after_color, edgecolor="white", linewidth=1, zorder=3)
+        for a, position in zip(after, y):
+            ax.annotate(f"{a:.1%}".replace(".", ","), (a, position), xytext=(0, 7), textcoords="offset points",
+                        ha="center", va="bottom", color=TEXT_INK, fontsize=9)
+        if alpha is not None:
+            ax.axvline(alpha, color="#9a9a9a", lw=1, ls="--", zorder=0)
+        n_evaded = f"{int(part['n_evaded'].max()):,}".replace(",", ".")
+        ax.set_title(f"{(dataset_names or {}).get(dataset, dataset)} · {n_evaded} flow đã né bộ phân loại",
+                     loc="left", fontsize=10, color=TEXT_INK)
+        ax.set_yticks(y, [(detector_names or {}).get(d, d) for d in detectors])
+        ax.set_ylim(len(detectors) - 0.5, -0.5)
+        ax.set_xlim(0, right)
+        ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+        ax.set_xlabel("tỉ lệ bị bộ phát hiện báo động", color=TEXT_INK2)
+        ax.grid(axis="x", color=GRID_INK, alpha=1)
+        ax.grid(axis="y", visible=False)
+        ax.tick_params(colors=TEXT_INK2, length=0)
+        ax.tick_params(axis="y", colors=TEXT_INK)
+        ax.spines["left"].set_visible(False)
+        ax.spines["bottom"].set_color("#c2c2c2")
+    handles = [Line2D([], [], ls="", marker="o", ms=8, mfc="white", mec="#9a9a9a", mew=1.6,
+                      label="trước khi bị sửa"),
+               Line2D([], [], ls="", marker="o", ms=8, color=after_color, mec="white",
+                      label="sau khi bị sửa (bị bắt lại)")]
+    if alpha is not None:
+        handles.append(Line2D([], [], color="#9a9a9a", lw=1, ls="--",
+                              label=f"α = {alpha:.0%}: tỉ lệ báo động trên Benign"))
+    fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 1.1))
+    fig.tight_layout()
+    return fig
+
+
 def _spread(points: list[tuple], gap: float, low: float = -np.inf, high: float = np.inf) -> list[tuple]:
     """Giãn các nhãn (y, ...) theo trục tung để hai nhãn cách nhau ít nhất gap, giữ thứ tự, không vượt high."""
     points = sorted(points, key=lambda p: p[0])

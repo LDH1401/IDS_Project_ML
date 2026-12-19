@@ -139,3 +139,4 @@ Tạo bằng `make attack` (A12, `scripts/05_run_adversarial.py`); nằm trong `
 
 - Một flow xuất hiện ở nhiều dòng, mỗi (threat, ε) một dòng. Với `volume` và ε = 0, flow giữ nguyên và không dòng nào `evaded`, vì mẫu chỉ gồm flow đã bị phát hiện.
 - Không lưu trong `results/preds/`: các script của B đọc mọi file ở đó như dự đoán của một mô hình.
+- B12 đọc file này bằng `python scripts/05_run_adversarial.py --parts b12` (phần cuối của `make attack`): cho từng flow đi qua các bộ phát hiện bất thường → `results/metrics/b12_recapture.csv`, notebook B05 mục 3.

@@ -87,3 +87,24 @@ def test_conformal_dau_vao_sai_bao_loi():
         conformal.conformal_pvalues([1.0, np.nan], [1.0])
     with pytest.raises(ValueError):
         conformal.alert([0.01], alpha=0.0)
+
+
+def test_ve_ti_le_bat_lai():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import pandas as pd
+
+    from src import plots
+
+    rows = [{"dataset": ds, "detector": det, "n_evaded": 1_000 if ds == "unsw" else 917,
+             "alert_before_evaded": 0.2, "recapture_rate": after}
+            for ds in config.DATASETS for det, after in (("iforest", 0.039), ("lof", 0.43))]
+    fig = plots.plot_recapture(pd.DataFrame(rows), {"unsw": "UNSW"}, {"iforest": "Isolation Forest"}, alpha=0.01)
+    axes = [ax for ax in fig.axes if ax.get_title(loc="left")]
+    assert [ax.get_title(loc="left") for ax in axes] == ["UNSW · 1.000 flow đã né bộ phân loại",
+                                                         "cic2018 · 917 flow đã né bộ phân loại"]
+    assert [t.get_text() for t in axes[0].get_yticklabels()] == ["Isolation Forest", "lof"]
+    assert [t.get_text() for t in axes[0].texts] == ["3,9%", "43,0%"]      # nhãn ghi tỉ lệ sau khi bị sửa
+    assert len(fig.legends[0].get_texts()) == 3
+    plt.close(fig)
