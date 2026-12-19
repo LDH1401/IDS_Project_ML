@@ -153,9 +153,9 @@
   - [x] Kiểm chứng FPR ≤ α ở S1/S2 · α từ 0,005 đến 0,10: FPR vượt α nhiều nhất 0,22 điểm %
   - [x] Chỉ ra bảo đảm bị phá ở S4 (`B05_conformal`) · α = 0,01: Isolation Forest 11,57% / 42,90%, One-Class SVM 72,32% / 69,38%
   - [x] Giao bộ bất thường đã train và ngưỡng conformal cho A ở mốc tuần 4 · không lưu mô hình: B12 train lại bộ phát hiện như `make anomaly` (cùng seed) trong `scripts/05_run_adversarial.py`
-- [ ] **B12 · Đánh giá đối kháng mức 2** · tuần 5 · 🟡 · R4
-  - [ ] Nhận các flow đã né bộ phân loại từ A12
-  - [ ] Cho đi qua bộ bất thường, tính tỉ lệ bị bắt lại (`B05_conformal`, mục 3; TODO trong `scripts/05_run_adversarial.py`)
+- [x] **B12 · Đánh giá đối kháng mức 2** · tuần 5 · 🟡 · R4
+  - [x] Nhận các flow đã né bộ phân loại từ A12 · `data/processed/adv_{bộ}.parquet`: 1.000 flow S2 × 2 threat × 5 ε, tấn công greedy nhắm XGBoost
+  - [x] Cho đi qua bộ bất thường, tính tỉ lệ bị bắt lại (`B05_conformal`, mục 3; TODO trong `scripts/05_run_adversarial.py`) · 19/12: phần `b12` của `make attack` (dưới 1 phút), `b12_recapture.csv`, `b12_recapture.png` · threat `stack`: Isolation Forest chỉ bắt lại 3,9% (UNSW, trước khi sửa 21,4%) và 11,6% (CIC-2018) flow đã né, Recall của hệ lai 3,9% và 18,9%; LOF 43,0% ở UNSW nhưng 0% ở CIC-2018 · threat `volume`: bắt lại khoảng một nửa ở UNSW (ε ≥ 0,2)
 - [x] **B13 · (Tuỳ chọn) So sánh hai cách xếp** · tuần 5 · 🟢 · R3
   - [x] `hybrid.combine_filter_first`: “lọc bất thường trước”
   - [x] So với “phân loại trước”: Detection Rate, FPR, họ tấn công bị đánh rơi · `b13_order-comparison.csv`, `B05_conformal` mục 4 · 19/12: S2 DR 95,60% → 22,29% (UNSW), 94,26% → 16,94% (CIC-2018) khi lọc bất thường trước

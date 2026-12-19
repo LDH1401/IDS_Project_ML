@@ -4,8 +4,8 @@ Mức 1 (A12): tấn công bộ phân loại, đo Recall theo ε.
 Mức 2 (B12): cho các flow đã né bộ phân loại đi qua bộ phát hiện bất thường, đo tỉ lệ bị bắt lại.
 Mức 3 (C3, tuỳ chọn): tấn công thích ứng nhắm cả hệ lai.
 
-Chạy: python scripts/05_run_adversarial.py [--dataset unsw] [--parts a12 a13] [--n-flows 1000]
-      Qua make: make attack
+Chạy: python scripts/05_run_adversarial.py [--dataset unsw] [--parts a12 a13 b12] [--n-flows 1000]
+      Qua make: make attack. Chỉ B12 (cần adv_{bộ}.parquet của phần a12): --parts b12
 Threat model và ràng buộc: src/attacks.py, notebook A04 mục 1. Kịch bản S2, mỗi bộ:
   1. (A12) Đối chiếu định nghĩa cột dẫn xuất với mọi dòng S2 (attacks.check_derived) → a12_derived-check.csv
   2. Train SVM, RF, XGBoost như make classify (SVM trên mẫu classifiers.training_rows), dự đoán toàn bộ tập test,
@@ -22,7 +22,15 @@ Threat model và ràng buộc: src/attacks.py, notebook A04 mục 1. Kịch bả
      cột attacker_settable. Mỗi mô hình: macro-F1, DR, FPR, PR-AUC trên toàn bộ tập test, Recall trên mẫu khi
      chưa tấn công và dưới tấn công greedy (hai threat, ε trong EPS_DEFENSE) → a13_defenses.csv, nhật ký task A13;
      cột bị sửa ở các flow đã né mô hình đã phòng vệ → a13_changes.csv.
-Thời gian trên máy 4 nhân: khoảng 21 phút cho cả hai bộ, RAM đỉnh 2,6 GB.
+  5. (B12) Mọi flow trong adv_{bộ}.parquet đi qua từng bộ phát hiện bất thường của bước 4: train lại như make
+     anomaly (Benign của train S2, cùng seed), p-value conformal theo tập cal, báo động khi p ≤ ALPHA; so báo động
+     trên tập test với dự đoán make anomaly đã lưu nếu có. Mỗi bộ phát hiện × threat × ε: số flow né được XGBoost,
+     số và tỉ lệ flow trong đó bị báo động (bắt lại), tỉ lệ báo động trên chính các flow đó trước khi bị sửa,
+     Recall trên mẫu của XGBoost và của hệ lai (flow XGBoost cho là Benign mà bộ phát hiện báo động thành cảnh báo
+     "chưa xác định", như hybrid.combine) → b12_recapture.csv; theo họ → b12_recapture-by-family.csv; nhật ký
+     task B12 (experiments_B.csv), một dòng mỗi bộ phát hiện.
+Thời gian trên máy 4 nhân: khoảng 21 phút cho a12, a13 cả hai bộ, RAM đỉnh 2,6 GB; riêng b12 dưới 1 phút,
+RAM đỉnh khoảng 3 GB.
 """
 import argparse
 import functools
@@ -35,8 +43,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src import attacks, config, evaluate, preprocessing, splits, tracking  # noqa: E402
-from src.models import classifiers  # noqa: E402
+from src import attacks, config, conformal, evaluate, preprocessing, splits, tracking  # noqa: E402
+from src.models import anomaly, classifiers  # noqa: E402
 
 EPS_LIST = (0.0, 0.05, 0.10, 0.20, 0.50)
 ATTACKED_MODELS = ("svm", "rf", "xgb")
@@ -55,9 +63,15 @@ THREAT_TRAIN, EPS_TRAIN = "stack", 0.2
 EPS_DEFENSE = (0.2, 0.5)
 SQUEEZE_BASE = 2.0
 
-PARTS = ("a12", "a13")
+# B12: bộ phát hiện bất thường và ngưỡng như bước 4 (scripts/04_run_anomaly_hybrid.py: HYBRID_DETECTOR, ALPHA)
+DETECTORS = anomaly.MODEL_NAMES
+HYBRID_DETECTOR = "iforest"
+ALPHA = 0.01
+
+PARTS = ("a12", "a13", "b12")
 OUTPUTS = {"derived": "a12_derived-check", "recall": "a12_recall-vs-eps", "families": "a12_evasion-by-family",
-           "changes": "a12_changes", "defenses": "a13_defenses", "defense_changes": "a13_changes"}
+           "changes": "a12_changes", "defenses": "a13_defenses", "defense_changes": "a13_changes",
+           "recapture": "b12_recapture", "recapture_families": "b12_recapture-by-family"}
 BENIGN = config.BENIGN
 
 
@@ -303,8 +317,79 @@ def _log_defense(dataset: str, candidate: dict, row: dict) -> None:
     tracking.log_experiment("A", "A13", dataset, SCENARIO, DEFENDED_MODEL, params=params, metrics=metrics)
 
 
+def recapture(dataset: str) -> dict[str, pd.DataFrame]:
+    """B12: các flow đã bị tấn công greedy nhắm XGBoost (adv_{bộ}.parquet, A12) đi qua từng bộ phát hiện bất thường.
+
+    Mỗi bộ phát hiện train lại như make anomaly; flow gốc (trước khi bị sửa) là các dòng của tập test, nên tỉ lệ
+    báo động trước tấn công lấy từ báo động trên tập test. Trả về {"recapture": mỗi (bộ phát hiện, threat, ε) một
+    dòng, "recapture_families": thêm chiều họ tấn công}.
+    """
+    path = config.PROCESSED_DIR / f"adv_{dataset}.parquet"
+    if not path.exists():
+        raise FileNotFoundError(f"chưa có {_show(path)}: chạy phần a12 trước (--parts a12 b12)")
+    adv = pd.read_parquet(path)
+    data = splits.load_scenario(dataset, SCENARIO)
+    cal, test = data["cal"], data["test"].reset_index(drop=True)
+    cols = preprocessing.feature_columns(data["train"])
+    benign_train = data["train"].loc[data["train"][config.LABEL_BIN] == 0, cols]
+    del data
+    benign_test = test[config.LABEL_BIN].to_numpy() == 0
+    original = pd.Index(test[config.ID_COL]).get_indexer(adv[config.ID_COL])     # vị trí flow gốc trong test
+    if (original < 0).any():
+        raise ValueError(f"{_show(path)} có flow không thuộc tập test {SCENARIO}")
+    evaded = adv["evaded"].to_numpy(dtype=bool)
+    family = adv["y_true"].astype(str).to_numpy()
+    groups = adv.groupby(["threat", "eps"], sort=False).indices
+    summary, families = [], []
+    for name in DETECTORS:
+        start = time.perf_counter()
+        detector = anomaly.make_detector(name).fit(benign_train)
+        cal_scores = anomaly.anomaly_score(detector, cal[cols])
+
+        def alarm(X: pd.DataFrame) -> np.ndarray:
+            return conformal.alert(conformal.conformal_pvalues(cal_scores, anomaly.anomaly_score(detector, X)), ALPHA)
+
+        on_test = alarm(test[cols])
+        after, before = alarm(adv[cols]), on_test[original]
+        fpr = float(on_test[benign_test].mean())
+        seconds = time.perf_counter() - start
+        print(f"{dataset} {name}: FPR {fpr:.4f} trên Benign của test; "
+              f"{_compare_saved(dataset, name, test, on_test.astype(int).astype(str))}; {seconds:.0f} s", flush=True)
+        rows = []
+        for (threat, eps), pos in groups.items():
+            ev, caught, was = evaded[pos], after[pos], before[pos]
+            rows.append({"dataset": dataset, "detector": name, "threat": threat, "eps": eps, "n_flows": len(pos),
+                         "n_evaded": int(ev.sum()), "n_recaptured": int((ev & caught).sum()),
+                         "recapture_rate": float(caught[ev].mean()) if ev.any() else np.nan,
+                         "alert_before_evaded": float(was[ev].mean()) if ev.any() else np.nan,
+                         "alert_after": float(caught.mean()), "alert_before": float(was.mean()),
+                         "recall_clf": float(1 - ev.mean()), "recall_hybrid": float(1 - (ev & ~caught).mean()),
+                         "fpr_test": fpr})
+            by_family = (pd.DataFrame({"family": family[pos], "evaded": ev, "recaptured": ev & caught})
+                         .groupby("family").agg(n_flows=("evaded", "size"), n_evaded=("evaded", "sum"),
+                                                n_recaptured=("recaptured", "sum")).reset_index())
+            families.append(by_family.assign(dataset=dataset, detector=name, threat=threat, eps=eps))
+        _log_recapture(dataset, name, rows, seconds)
+        summary += rows
+    order = ["dataset", "detector", "threat", "eps", "family", "n_flows", "n_evaded", "n_recaptured"]
+    return {"recapture": pd.DataFrame(summary), "recapture_families": pd.concat(families, ignore_index=True)[order]}
+
+
+def _log_recapture(dataset: str, detector: str, rows: list[dict], seconds: float) -> None:
+    def per_group(key: str) -> dict:
+        return {f"{r['threat']} {r['eps']:g}": None if pd.isna(r[key]) else r[key] for r in rows}
+
+    params = {"alpha": ALPHA, "hybrid_detector": detector == HYBRID_DETECTOR, "n_flows": rows[0]["n_flows"],
+              "source": f"adv_{dataset}.parquet (A12: greedy nhắm {DEFENDED_MODEL})"}
+    metrics = {"fpr_test": rows[0]["fpr_test"], "n_evaded": per_group("n_evaded"),
+               "recapture_rate": per_group("recapture_rate"), "recall_hybrid": per_group("recall_hybrid"),
+               "seconds": round(seconds, 1)}
+    tracking.log_experiment("B", "B12", dataset, SCENARIO, detector, params=params, metrics=metrics)
+
+
 def _compare_saved(dataset: str, model: str, test: pd.DataFrame, y_pred: np.ndarray) -> str:
-    """So với dự đoán make classify đã lưu: mô hình train lại phải đúng là mô hình đã đánh giá ở A6, A7."""
+    """So với dự đoán đã lưu: mô hình train lại phải đúng là mô hình đã đánh giá ở A6, A7 (make classify) hoặc B5
+    (make anomaly; y_pred là báo động 0/1 dạng chuỗi)."""
     try:
         saved = tracking.load_preds(dataset, SCENARIO, model)
     except FileNotFoundError:
@@ -331,18 +416,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", choices=[*config.DATASETS, "all"], default="all")
     parser.add_argument("--parts", nargs="+", choices=PARTS, default=list(PARTS),
-                        help="a12: tấn công, a13: phòng vệ (mặc định cả hai)")
+                        help="a12: tấn công, a13: phòng vệ, b12: bộ bất thường bắt lại flow đã né (mặc định cả ba)")
     parser.add_argument("--n-flows", type=int, default=N_ATTACK_FLOWS, help="số flow tấn công trong mẫu mỗi bộ")
     args = parser.parse_args()
     config.ensure_dirs()
-    outputs = [run(dataset, args.parts, args.n_flows)
-               for dataset in (config.DATASETS if args.dataset == "all" else [args.dataset])]
+    datasets = config.DATASETS if args.dataset == "all" else [args.dataset]
+    outputs = [run(dataset, args.parts, args.n_flows) for dataset in datasets if {"a12", "a13"} & set(args.parts)]
+    outputs += [recapture(dataset) for dataset in datasets if "b12" in args.parts]      # sau a12: flow vừa lưu
     for key, name in OUTPUTS.items():
         frames = [out[key] for out in outputs if key in out]
         if frames:
             save_table(name, pd.concat(frames, ignore_index=True), args.dataset)
-    # TODO (B12): đọc data/processed/adv_{bộ}.parquet (cột evaded = True: flow đã né XGBoost), cho đi qua bộ phát
-    #             hiện bất thường đã train ở bước 4, tính tỉ lệ bị bắt lại theo threat và eps
 
 
 if __name__ == "__main__":
