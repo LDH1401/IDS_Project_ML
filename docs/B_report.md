@@ -41,8 +41,9 @@
 - **Hình chèn:** `results/figures/b6_s1-vs-s2.png`, `results/figures/b6_s1-vs-s2-by-family.png`.
 - **Bảng số liệu nguồn:** `results/metrics/b6_s1-vs-s2.csv` (22 dòng: 7 mô hình A6 + 4 mô hình B5 × 2 bộ).
 - **Ý chính cần viết:**
-  - Trên **UNSW**, toàn bộ 7 mô hình có giám sát sụt `0,10–0,16` điểm Macro-F1 từ S1 → S2 (`xgb`: `0,6954 → 0,5942`, `rf`: `0,6934 → 0,5651`); mô hình không giám sát `ocsvm` tụt **59,24 điểm % DR** (`77,09% → 17,85%`).
-  - Trên **CIC-2018**, vì `class_weight="balanced"` kết hợp trùng lặp `Benign` DNS khiến bộ phân loại S1 báo nhầm mạnh (`xgb` S1 FPR = 31,0%), nên sang S2 FPR giảm xuống `11,5%` và Macro-F1 tăng `0,6428 → 0,7296`; trong khi đó 4 bộ B5 tăng mạnh `PR-AUC` (`iforest` `0,6986 → 0,8108`) nhờ tập `Benign` sạch trùng lặp.
+  - Số liệu từ 19/12: bộ phân loại không xử lý mất cân bằng (`DEFAULT_IMBALANCE = "none"`, A7).
+  - Trên **UNSW**, toàn bộ 7 mô hình có giám sát sụt `0,10–0,16` điểm Macro-F1 từ S1 → S2 (`xgb`: `0,7018 → 0,5814`, `rf`: `0,6994 → 0,5703`); mô hình không giám sát `ocsvm` tụt **59,24 điểm % DR** (`77,09% → 17,85%`).
+  - Trên **CIC-2018**, mức giảm nhỏ hơn: 6/7 bộ phân loại giảm `0,002–0,053` (`xgb` `0,7916 → 0,7689`), riêng `nb` tăng. Bản trọng số lớp từng cho S1 thấp hơn S2 (`xgb` S1 FPR = 31,0%) vì Benign DNS giống hệt Infilteration bị nhân bản; không trọng số lớp thì FPR của `xgb` chỉ `0,02%` (S1) và `0,15%` (S2). 4 bộ B5 tăng `PR-AUC` (`iforest` `0,6986 → 0,8108`) nhờ tập `Benign` sạch trùng lặp.
 
 ### 4.3 Kết quả 4 bộ phát hiện bất thường và Hệ lai trên S1/S2 (B5, B7)
 - **Hình chèn:** `results/figures/b5_detectors-s2.png`, `results/figures/b5_alert-rate-by-family.png`, `results/figures/b5_score-by-family.png`, `results/figures/b7_hybrid-vs-clf.png`.
@@ -50,14 +51,14 @@
 - **Ý chính cần viết:**
   - Cả 4 mô hình B5 giữ vững `FPR ≈ 1,0%` (`0,96%–1,05%`) ở S1 lẫn S2.
   - Khả năng phát hiện phân hoá theo họ tấn công (`bruteforce` CIC đạt `85,21%`, `bot-backdoor` UNSW đạt `72,88%`, `recon` UNSW đạt `56,92%`, nhưng `other`/*Infilteration* CIC chỉ `1,08%` vì chồng lấn hoàn toàn với Benign).
-  - Khi ghép hệ lai trên S1/S2 (B7), `DR` tăng nhẹ (`99,84% → 99,89%` ở UNSW S2, `97,73% → 97,76%` ở CIC S2) và `FPR` chỉ tăng đúng `+0,77%` đến `+0,95%`.
+  - Khi ghép hệ lai trên S1/S2 (B7), `DR` tăng nhẹ (`94,40% → 95,60%` ở UNSW S2, `94,22% → 94,26%` ở CIC S2) và `FPR` tăng `0,86–0,96` điểm % (UNSW S2 `0,49% → 1,35%`, CIC S2 `0,15% → 1,10%`): phần lớn báo động giả của hệ lai đến từ Tầng 1.
 
 ### 4.4 Kịch bản S3 (Zero-day) và S4 (Cross-dataset) (B8)
 - **Hình chèn:** `results/figures/b8_s3-zeroday.png`, `results/figures/b8_s4-cross-dataset.png`.
 - **Bảng số liệu nguồn:** `results/metrics/b8_s3-zeroday.csv` (72 dòng: 12 mô hình × 6 kịch bản S3), `results/metrics/b8_s4-cross-dataset.csv` (24 dòng: 12 mô hình × 2 chiều S4).
 - **Ý chính cần viết:**
-  - **Ở S3 (Zero-day hold-out):** Khi ẩn họ tấn công hoàn toàn mới (`cic2018 S3-bruteforce`), `xgb` chỉ bắt được **`0,95%`**, nhưng hệ lai `hybrid` nâng **`DR_zeroday` lên `85,79%`** (chỉ tốn `+0,94%` FPR). Ở `cic2018 S3-dos`, `hybrid` nâng DR từ **`65,14% → 80,13%`**; ở `unsw S3-exploit-web`, nâng **`66,72% → 72,90%`**. Với `cic2018 S3-other` (*Infilteration*), vì hành vi trùng `Benign`, bỏ `other` làm FPR của `xgb` rớt từ `11,01% → 0,002%`, nhưng cả Tầng 1 và Tầng 2 chỉ bắt được `1,23%`.
-  - **Ở S4 (Cross-dataset):** Cả 7 bộ phân loại có giám sát đều sụp đổ (`xgb` DR chỉ **`6,89%`** chiều UNSW → CIC và **`2,30%`** chiều CIC → UNSW; `rf` **`2,36%`** và **`0,08%`**). Đồng thời Tầng 1 mất kiểm soát Conformal (`iforest` FPR **`11,57%` / `42,90%`**, `ocsvm` **`72,32%` / `69,38%`**, `kmeans` **`71,00%` / `50,14%`**).
+  - **Ở S3 (Zero-day hold-out):** Khi ẩn họ tấn công hoàn toàn mới (`cic2018 S3-bruteforce`), `xgb` chỉ bắt được **`0,89%`**, nhưng hệ lai `hybrid` nâng **`DR_zeroday` lên `85,73%`** (FPR `0,21% → 1,16%`). Ở `cic2018 S3-dos`, `hybrid` nâng DR từ **`31,66% → 48,55%`**; ở `unsw S3-exploit-web`, nâng **`44,33% → 53,46%`**. Với `cic2018 S3-other` (*Infilteration*), vì hành vi trùng `Benign`, cả `xgb` (`0,15%`) lẫn Tầng 1 và hệ lai (`1,21%`) gần như không bắt được. So với bản trọng số lớp, `xgb` bắt ít zero-day hơn nhưng báo nhầm ít hơn hẳn (`cic2018 S3-bruteforce` FPR `12,39% → 0,21%`).
+  - **Ở S4 (Cross-dataset):** Cả 7 bộ phân loại có giám sát đều sụp đổ (`xgb` DR chỉ **`6,64%`** chiều UNSW → CIC và **`1,15%`** chiều CIC → UNSW; `rf` **`1,95%`** và **`0,02%`**). Đồng thời Tầng 1 mất kiểm soát Conformal (`iforest` FPR **`11,57%` / `42,90%`**, `ocsvm` **`72,32%` / `69,38%`**, `kmeans` **`71,00%` / `50,14%`**).
 
 ---
 
@@ -67,9 +68,9 @@
 - **Hình chèn:** `results/figures/b9_confusion-s2.png`, `results/figures/b9_confusion-s3-s4.png`.
 - **Bảng số liệu nguồn:** `results/metrics/b9_top-confusions.csv` (28 cặp nhầm lẫn nổi bật `support >= 50`).
 - **Ý chính cần viết:**
-  - **S2 (`xgb`):** Trên CIC-2018, cặp lỗi lớn nhất là `benign -> other` (**5.540 flow, 11,01%**) và `dos -> exploit-web` (**2.249 flow, 15,40%**). Trên UNSW, nhầm lẫn tập trung ở `benign -> exploit-web` (**1.380 flow**) và nhầm chéo nội bộ tấn công `exploit-web -> dos` (**603 flow**), `dos -> exploit-web` (**244 flow, 21,33%**), `recon ↔ bot-backdoor` (**125 / 56 flow**).
-  - **S3 (`cic2018 S3-bruteforce`):** `xgb` để lọt **`1.673 / 1.689` flow (`99,05%`)** vào cột `benign`; `hybrid` chuyển **`1.433` flow (`84,84%`)** sang cột cảnh báo `unknown`.
-  - **S4 (`xgb`):** **`93,11%`** tấn công CIC (`53.394` flow) và **`97,70%`** tấn công UNSW (`39.376` flow) bị phân loại nhầm thành `benign`.
+  - **S2 (`xgb`):** Trên CIC-2018, cặp lỗi lớn nhất là `other -> benign` (**990 flow, 71,07%** Infilteration) và `exploit-web -> dos` (**578 flow, 87,31%**); `benign -> other` chỉ còn **73 flow** (bản trọng số lớp: 5.540 flow). Trên UNSW, nhầm lẫn tập trung ở `benign -> exploit-web` (**919 flow**), `dos -> exploit-web` (**523 flow, 45,72%**), `exploit-web -> benign` (**441 flow**), `recon -> benign` (**130 flow, 29,02%**) và `bot-backdoor -> recon` (**84 flow**).
+  - **S3 (`cic2018 S3-bruteforce`):** `xgb` để lọt **`1.674 / 1.689` flow (`99,11%`)** vào cột `benign`; `hybrid` chuyển **`1.433` flow (`84,84%`)** sang cột cảnh báo `unknown`.
+  - **S4 (`xgb`):** **`93,36%`** tấn công CIC (`53.540` flow) và **`98,85%`** tấn công UNSW (`39.837` flow) bị phân loại nhầm thành `benign`.
 
 ### 5.2 Phân tích Dịch chuyển phân phối giữa UNSW và CIC-2018 (B10)
 - **Hình chèn:** `results/figures/b10_adv-importance.png`, `results/figures/b10_ks-top-features.png`, `results/figures/b10_feature-shift-overlay.png`.
@@ -97,12 +98,12 @@
 - **Hình chèn:** `results/figures/b13_order-comparison.png`.
 - **Bảng số liệu nguồn:** `results/metrics/b13_order-comparison.csv` (24 dòng: 3 kiến trúc × 8 kịch bản S2 & S3).
 - **Ý chính cần viết:**
-  - Kiến trúc `filter_first` (`combine_filter_first`) đặt Tầng 1 lên trước làm nút cổ chai, đánh rơi toàn bộ các tấn công đã biết có điểm bất thường dưới ngưỡng $\alpha = 0,01$: `DR` trên S2 tụt từ **`99,89% → 22,29%`** (UNSW) và **`97,76% → 16,94%`** (CIC-2018); `Macro-F1` sụt mạnh (`0,5955 → 0,3448` và `0,7291 → 0,3628`).
-  - Kiến trúc **`classify_first` (`combine`)** kết hợp theo phép hợp cảnh báo, vừa bảo toàn toàn bộ `DR` tấn công đã biết vừa cứu zero-day (`cic2018 S3-bruteforce`: `85,79%` so với `84,84%` của `filter_first`; `cic2018 S3-dos`: `80,13%` so với `16,90%`).
+  - Kiến trúc `filter_first` (`combine_filter_first`) đặt Tầng 1 lên trước làm nút cổ chai, đánh rơi toàn bộ các tấn công đã biết có điểm bất thường dưới ngưỡng $\alpha = 0,01$: `DR` trên S2 tụt từ **`95,60% → 22,29%`** (UNSW) và **`94,26% → 16,94%`** (CIC-2018); `Macro-F1` sụt mạnh (`0,5807 → 0,3094` và `0,7682 → 0,3625`).
+  - Kiến trúc **`classify_first` (`combine`)** kết hợp theo phép hợp cảnh báo, vừa bảo toàn toàn bộ `DR` tấn công đã biết vừa cứu zero-day (`cic2018 S3-bruteforce`: `85,73%` so với `84,84%` của `filter_first`; `cic2018 S3-dos`: `48,55%` so với `16,90%`).
 
 ---
 
 ## Checklist đầu việc còn chờ Thành viên A để chốt đồ án (B15, B16)
 - [ ] **B12:** Nhận flow đối kháng từ A12 để chạy mục 3 `B05_conformal.ipynb` + sinh `b12_*.png`.
-- [ ] **Đối chiếu A9 SHAP:** Liên kết top đặc trưng SHAP của A9 với bảng KS/Adv ở cuối `B04_shift_analysis.ipynb`.
+- [x] **Đối chiếu A9 SHAP:** Liên kết top đặc trưng SHAP của A9 với bảng KS/Adv ở cuối `B04_shift_analysis.ipynb` (19/12, mục 3 và ý 4: 83,8% / 65,4% tổng |SHAP| ở S1 nằm trên các cột KS ≥ 0,5).
 - [ ] **B15 & B16:** Ghép kết quả A + B vào bảng tổng hợp toàn hệ thống, hình `b15_*.png`, viết hoàn chỉnh Google Docs và slide thuyết trình.

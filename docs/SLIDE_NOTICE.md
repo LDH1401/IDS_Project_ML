@@ -16,12 +16,12 @@
   - Lý do DR tổng thấp là vì tập test CIC S2 bị áp đảo bởi `dos` (14.607 flow) và `other` (*Infilteration*, 1.393 flow giống hệt Benign).
   - Thông điệp slide: *Tầng 1 không sinh ra để thay thế Tầng 2, mà để **cứu những ca zero-day mà Tầng 2 bỏ sót** với chi phí báo động giả thêm tối đa 1%.*
 - **Điểm nhấn B6 (S1 vs S2):**
-  - Trên UNSW, bỏ trùng lặp làm **toàn bộ 7 mô hình có giám sát giảm 10–16 điểm % Macro-F1** (`xgb`: `0,695 → 0,594`), và **`ocsvm` giảm 59,2 điểm % DR** (`77,1% → 17,9%`).
+  - Trên UNSW, bỏ trùng lặp làm **toàn bộ 7 mô hình có giám sát giảm 0,10–0,16 Macro-F1** (`xgb`: `0,702 → 0,581`), và **`ocsvm` giảm 59,2 điểm % DR** (`77,1% → 17,9%`).
   - Hình nên đưa lên slide/báo cáo: `results/figures/b6_s1-vs-s2.png` và `b6_s1-vs-s2-by-family.png`.
 
 ## Lưu ý cho phần Hệ lai 2 tầng (B7 — nền cho Slide 4 & Slide 8)
-- **Con số vàng để giải thích cơ chế đánh đổi:** Trên S1/S2, ghép thêm `iforest` + Conformal (`α = 0,01`) vào sau `xgb` luôn giữ `DR(hybrid) >= DR(xgb)` và chỉ làm **FPR tăng thêm đúng `+0,77%` đến `+0,95%`** (nằm gọn dưới mức cam kết `1%`!).
-- **Cảnh báo trung thực về `xgb` trên CIC-2018:** Do A6 dùng `class_weight="balanced"`, riêng `xgb` trên CIC S2 đã có FPR nền là **`11,01%`** (báo nhầm Benign DNS thành *Infilteration*) → hệ lai tăng thành `11,95%`. Nếu người nghe hỏi tại sao FPR hệ lai trên CIC tới ~12%, phải giải thích ngay đó là **11,0% từ `xgb` Tầng 2**, Tầng 1 của B chỉ góp **+0,94%**!
+- **Con số để giải thích cơ chế đánh đổi (cập nhật 19/12, `xgb` không trọng số lớp theo A7):** Trên S1/S2, ghép thêm `iforest` + Conformal (`α = 0,01`) vào sau `xgb` luôn giữ `DR(hybrid) >= DR(xgb)` và làm **FPR tăng thêm `0,86` đến `0,96` điểm %** (đúng mức `α` trên các flow `xgb` cho là Benign).
+- **Nếu bị hỏi FPR hệ lai:** `xgb` tự nó báo nhầm rất ít (`0,49%` ở UNSW S2, `0,15%` ở CIC S2), nên FPR hệ lai (`1,35%`, `1,10%`) chủ yếu là phần `≈ 1%` của Tầng 1. Ở S1/S2 Tầng 1 bắt thêm rất ít (145 và 6 flow tấn công ở S2); giá trị của nó nằm ở S3.
 - Hình tham khảo: `results/figures/b7_hybrid-vs-clf.png`.
 
 ## Slide 6 (B · S1 vs S2 & Ảnh hưởng trùng lặp — B6)
@@ -31,15 +31,15 @@
 
 ## Slide 7 (B · Kịch bản S3 Zero-day & Ma trận nhầm lẫn — B8, B9)
 - **Ca trình diễn đắt giá nhất của cả đồ án (`cic2018 S3-bruteforce`):**
-  - `XGBoost` đứng một mình bị mù **99,05%** (`DR = 0,95%`).
-  - `Hybrid 2 tầng` kéo **84,84%** từ ô `benign` sang ô `unknown` → **DR nhảy lên `85,79%`**, chỉ tốn `+0,94%` FPR!
-- **Insight sâu để trả lời phản biện (khám phá ở `S3-other`):**
-  - Bỏ *Infilteration* khỏi tập train làm FPR của `xgb` rớt từ `11,01% → 0,002%`! Chứng minh *Infilteration* trùng đặc trưng với `Benign` (không thể tách bằng NetFlow thuần), nên cả Tầng 1 lẫn Tầng 2 đều chỉ bắt được `1,23%`.
+  - `XGBoost` đứng một mình bỏ lọt **99,11%** (`DR = 0,89%`).
+  - `Hybrid 2 tầng` kéo **84,84%** từ ô `benign` sang ô `unknown` → **DR nhảy lên `85,73%`**, FPR `0,21% → 1,16%`.
+- **Insight để trả lời phản biện (`S3-other`):** *Infilteration* trùng đặc trưng với `Benign` (không thể tách bằng NetFlow thuần), nên `xgb` chỉ bắt `0,15%`, Tầng 1 và hệ lai `1,21%`.
+- **Đánh đổi của trọng số lớp:** bản `class_weight` bắt nhiều zero-day hơn (`cic2018 S3-dos` `65,1%` so với `31,7%`) nhưng báo nhầm Benign tới `12,4%`; bản `none` (mặc định từ A7) gần như không báo nhầm, hệ lai bù lại một phần (`48,6%`).
 - **Hình khuyên dùng:** `results/figures/b8_s3-zeroday.png` và `results/figures/b9_confusion-s3-s4.png` (panel `xgb` vs `hybrid` trên `S3-bruteforce` nhìn phát hiểu ngay).
 
 ## Slide 8 (B · Hệ lai 2 tầng & Cú sốc S4 Cross-dataset — B7, B8)
 - **Sơ đồ 2 tầng rõ ràng:** Flow → Tầng 2 (`XGBoost`, đặt tên họ đã biết) → nếu gán `Benign` mới sang Tầng 1 (`Isolation Forest` + Conformal $\alpha=0,01$) → cảnh báo `unknown`.
-- **Chuyển tiếp sang Slide 10 (S4 Cross-dataset):** Khi đổi sang mạng khác (S4), **cả hai tầng đều gãy**: `xgb` DR tụt còn `6,89%` (UNSW→CIC) và `2,30%` (CIC→UNSW); còn Conformal Tầng 1 vỡ cam kết FPR (`iforest` `11,6% / 42,9%`, `ocsvm` `72,3% / 69,4%`).
+- **Chuyển tiếp sang Slide 10 (S4 Cross-dataset):** Khi đổi sang mạng khác (S4), **cả hai tầng đều gãy**: `xgb` DR tụt còn `6,64%` (UNSW→CIC) và `1,15%` (CIC→UNSW); còn Conformal Tầng 1 vỡ cam kết FPR (`iforest` `11,6% / 42,9%`, `ocsvm` `72,3% / 69,4%`).
 - **Hình khuyên dùng:** `results/figures/b8_s4-cross-dataset.png`.
 
 ## Slide 10 (B · Vì sao S4 thất bại? Phân tích Dịch chuyển phân phối — B10)
@@ -56,11 +56,11 @@
   - Quét $\alpha$ từ `0,5% → 10%` trên cả S1 & S2 và cả 4 mô hình: **`actual_fpr` bám sát đường lý thuyết $y = \alpha$** (ví dụ $\alpha = 1\%$ ra đúng `0,96%–1,05%`).
   - Nhưng ở S4 (`b11_conformal-s4-breakdown.png`), `iforest` nhảy lên **`11,6% / 42,9%`**, `ocsvm` **`72,3% / 69,4%`**, `lof` tới **`79,0%`** — minh hoạ sống động hậu quả của dịch chuyển phân phối (`AUC = 0,999999`).
 - **Chốt hạ kiến trúc hệ lai từ B13 (`b13_order-comparison.png`):**
-  - Nếu xếp ngược **Lọc bất thường trước (`filter_first`)**, `DR` tổng sụp từ **`99,89% → 22,29%`** (UNSW S2) và **`97,76% → 16,94%`** (CIC S2)! Vậy **bắt buộc phải Phân loại trước (`combine`)**.
+  - Nếu xếp ngược **Lọc bất thường trước (`filter_first`)**, `DR` tổng sụp từ **`95,60% → 22,29%`** (UNSW S2) và **`94,26% → 16,94%`** (CIC S2)! Vậy **phải Phân loại trước (`combine`)**.
 
 ## Slide 14 & Slide 15 (Chung · Tổng hợp kết quả, hạn chế & Hướng phát triển)
 - **4 thông điệp tổng kết có số liệu cụ thể của B:**
   1. Dữ liệu sạch trùng lặp + bỏ `DNS_QUERY_ID` (C1) là bắt buộc để không ảo tưởng điểm cao ở S1.
-  2. Hệ lai **Phân loại trước (`XGBoost`) → Bất thường sau (`Isolation Forest` + Conformal $\alpha=1\%$)** bảo toàn `≥97,7%` DR tấn công đã biết, cứu `S3-bruteforce` từ **`0,95% → 85,79%`** chỉ với `+0,94%` FPR.
-  3. **Điểm mù tự nhiên của NetFlow:** Tấn công giả dạng Benign như *Infilteration* (`S3-other`) chỉ bắt được `1,23%` dù dùng Supervised hay Unsupervised → cần kết hợp đặc trưng chuỗi thời gian / payload.
+  2. Hệ lai **Phân loại trước (`XGBoost`) → Bất thường sau (`Isolation Forest` + Conformal $\alpha=1\%$)** giữ nguyên DR tấn công đã biết (`≥ 94,3%` ở S2), cứu `S3-bruteforce` từ **`0,89% → 85,73%`** với khoảng `+1` điểm % FPR.
+  3. **Điểm mù tự nhiên của NetFlow:** Tấn công giả dạng Benign như *Infilteration* (`S3-other`) chỉ bắt được `1,21%` dù dùng Supervised hay Unsupervised → cần kết hợp đặc trưng chuỗi thời gian / payload.
   4. **Chuyển mạng (S4) là bài toán dịch chuyển phân phối (`AUC ≈ 1,0`):** Cần hiệu chuẩn Conformal lại trực tiếp trên tập `cal` Benign tại chính mạng đích thay vì bê nguyên ngưỡng từ mạng phòng lab.

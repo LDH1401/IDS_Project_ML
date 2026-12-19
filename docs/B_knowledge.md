@@ -2,6 +2,8 @@
 
 > Tài liệu tích luỹ xuyên suốt các bước B5 → B13 để bạn nắm chắc bản chất, hiểu code mình viết và tự tin trả lời mọi câu hỏi phản biện của giảng viên (kể cả phần giao thoa với A).
 
+> **Cập nhật 19/12:** số liệu dưới đây là của bản chạy ngày 18/12, khi bộ phân loại (và XGBoost trong hệ lai) còn dùng `class_weight="balanced"`. Từ A7, mặc định là `DEFAULT_IMBALANCE = "none"`; số mới nằm ở phần nhận xét của notebook B02, B03, B05, các file `results/metrics/b*.csv` và bản tóm tắt `docs/B_report.md`. Số của các bộ phát hiện bất thường (B5, B11) và B10 không đổi.
+
 ---
 
 ## 1. Nền tảng dữ liệu & 39 đặc trưng NetFlow v2 (liên quan mật thiết tới B)

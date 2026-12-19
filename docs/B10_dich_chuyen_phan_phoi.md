@@ -3,6 +3,8 @@
 > Tài liệu giải thích phần **B10**: giải đáp câu hỏi *“Vì sao cùng dùng chung 100% schema 39 đặc trưng NetFlow v2 mà mô hình train ở mạng này lại sụp đổ khi đem sang mạng kia ở S4?”*
 > File liên quan: [src/shift.py](file:///d:/IDS_Project_ML/src/shift.py), [B04_shift_analysis.ipynb](file:///d:/IDS_Project_ML/notebooks/B04_shift_analysis.ipynb), [b10_adv-validation.csv](file:///d:/IDS_Project_ML/results/metrics/b10_adv-validation.csv), [b10_ks-table.csv](file:///d:/IDS_Project_ML/results/metrics/b10_ks-table.csv), [b10_adv-importance.png](file:///d:/IDS_Project_ML/results/figures/b10_adv-importance.png), [b10_ks-top-features.png](file:///d:/IDS_Project_ML/results/figures/b10_ks-top-features.png), [b10_feature-shift-overlay.png](file:///d:/IDS_Project_ML/results/figures/b10_feature-shift-overlay.png).
 
+> **Cập nhật 19/12:** số liệu dưới đây là của bản chạy ngày 18/12, khi bộ phân loại (và XGBoost trong hệ lai) còn dùng `class_weight="balanced"`. Từ A7, mặc định là `DEFAULT_IMBALANCE = "none"`; số mới nằm ở phần nhận xét của notebook B02, B03, B05, các file `results/metrics/b*.csv` và bản tóm tắt `docs/B_report.md`. Số của các bộ phát hiện bất thường (B5, B11) và B10 không đổi.
+
 ---
 
 ## 1. Tại sao chỉ so sánh trên tập `Benign`?

@@ -125,40 +125,40 @@
   - [x] `make splits` tạo `data/splits/{bộ}_{kịch bản}.parquet`; S4 cả hai hướng (12 file)
   - [x] Test trong `tests/test_splits.py` chạy qua (không còn bị bỏ qua)
   - [x] Giao file chia S1, S2 cho A ở mốc tuần 1 (nén sẵn `data/kaggle_splits.zip` để tải lên Kaggle)
-- [ ] **B5 · Bộ phát hiện bất thường** · tuần 2 · 🔴 · R2
-  - [ ] `anomaly.make_detector`: Isolation Forest, One-Class SVM, LOF, K-Means (`KMeansDetector`)
-  - [ ] `anomaly.anomaly_score`: điểm càng cao càng bất thường
-  - [ ] Chỉ train trên 80% flow Benign; tính điểm bất thường cho tập test
-  - [ ] Notebook `B02_anomaly_hybrid`
-- [ ] **B6 · Ảnh hưởng của trùng lặp (S1 so với S2)** · tuần 2 · 🔴 · R3
-  - [ ] Bảng chênh lệch kết quả và giải thích (`B03_scenarios_s3_s4`, mục 1)
-- [ ] **B7 · Ghép hệ lai** · tuần 2–3 · 🟡 · R2
-  - [ ] `hybrid.combine`: phân loại trước, bất thường sau; cảnh báo có tên / “chưa xác định” / bình thường
-  - [ ] Chốt `BEST_CLASSIFIER` trong `scripts/04_run_anomaly_hybrid.py` sau mốc M2
-  - [ ] So sánh hệ lai với bộ phân loại đứng một mình (`B02_anomaly_hybrid`)
-- [ ] **B8 · Chạy S3 và S4** · tuần 3 · 🔴 · R3
-  - [ ] Bộ phân loại (code của A) và hệ lai trên S3, từng họ bị giấu
-  - [ ] S4 cả hai hướng
-  - [ ] Notebook `B03_scenarios_s3_s4`, mục 2–3
-  - [ ] Giao dự đoán và mô hình tốt nhất ở S4 cho A ở mốc tuần 3
-- [ ] **B9 · Confusion matrix theo kịch bản** · tuần 3–4 · 🔴 · R3
-  - [ ] Các cặp lớp hay nhầm và nhận xét (`B03_scenarios_s3_s4`, mục 4)
-- [ ] **B10 · Phân tích dịch chuyển giữa hai mạng** · tuần 4 · 🟡 · R3
-  - [ ] `shift.adversarial_validation`: phân biệt Benign của UNSW và CIC
-  - [ ] `shift.ks_table`: KS test theo từng đặc trưng
-  - [ ] Liên hệ với kết quả S4 và SHAP (`B04_shift_analysis`)
-- [ ] **B11 · Conformal anomaly detection** · tuần 4 · 🟢 · R4
-  - [ ] Tập hiệu chuẩn 20% Benign (`splits.add_calibration`)
-  - [ ] `conformal.conformal_pvalues` và `conformal.alert`
-  - [ ] Kiểm chứng FPR ≤ α ở S1/S2
-  - [ ] Chỉ ra bảo đảm bị phá ở S4 (`B05_conformal`)
-  - [ ] Giao bộ bất thường đã train và ngưỡng conformal cho A ở mốc tuần 4
+- [x] **B5 · Bộ phát hiện bất thường** · tuần 2 · 🔴 · R2
+  - [x] `anomaly.make_detector`: Isolation Forest, One-Class SVM, LOF, K-Means (`KMeansDetector`) · B làm; One-Class SVM là Nystroem 300 chiều + SGDOneClassSVM, LOF fit trên mẫu 10.000 flow Benign
+  - [x] `anomaly.anomaly_score`: điểm càng cao càng bất thường
+  - [x] Chỉ train trên 80% flow Benign; tính điểm bất thường cho tập test · `make anomaly` mọi kịch bản; 19/12 chạy lại khoảng 10 phút (đỉnh 8,4 GB RAM ở One-Class SVM, S1 của UNSW: máy có ít RAM trống nên chạy từng bộ, `scripts/04_run_anomaly_hybrid.py` bỏ tập train ngay sau khi lấy Benign), khớp lần chạy của B tới 0,03 điểm % DR
+  - [x] Notebook `B02_anomaly_hybrid` · S2, FPR ≈ 1%: DR 17,85–23,51% (UNSW), 0,34–16,94% (CIC-2018); PR-AUC cao nhất 0,5597 (K-Means, UNSW), 0,8108 (Isolation Forest, CIC-2018)
+- [x] **B6 · Ảnh hưởng của trùng lặp (S1 so với S2)** · tuần 2 · 🔴 · R3
+  - [x] Bảng chênh lệch kết quả và giải thích (`B03_scenarios_s3_s4`, mục 1) · `b6_s1-vs-s2.csv` · 19/12 chạy lại với bộ phân loại `none` (A7): UNSW cả 7 bộ phân loại giảm macro-F1 0,10–0,16 (XGBoost 0,702 → 0,581), One-Class SVM giảm 59,2 điểm % DR; CIC-2018 giảm ít hơn (6/7 mô hình giảm 0,002–0,053), không còn ngược chiều như bản `class_weight`
+- [x] **B7 · Ghép hệ lai** · tuần 2–3 · 🟡 · R2
+  - [x] `hybrid.combine`: phân loại trước, bất thường sau; cảnh báo có tên / “chưa xác định” / bình thường · `tests/test_hybrid.py`
+  - [x] Chốt `BEST_CLASSIFIER` trong `scripts/04_run_anomaly_hybrid.py` sau mốc M2 · `xgb`: tốt nhất ở S2 cả hai bộ (A02 mục 1), không xử lý mất cân bằng (A7); tầng 1 là Isolation Forest, α = 0,01
+  - [x] So sánh hệ lai với bộ phân loại đứng một mình (`B02_anomaly_hybrid`) · `b7_hybrid-s1-s2.csv`, 19/12: S2 DR 94,40% → 95,60% (UNSW), 94,22% → 94,26% (CIC-2018); FPR tăng 0,86–0,96 điểm %, phần lớn báo động giả của hệ lai đến từ tầng 1
+- [x] **B8 · Chạy S3 và S4** · tuần 3 · 🔴 · R3
+  - [x] Bộ phân loại (code của A) và hệ lai trên S3, từng họ bị giấu · 19/12: `make classify SCENARIOS="S3 S4"` (46 phút, nhật ký task A6) rồi `make anomaly` · DR trên họ bị giấu, XGBoost → hệ lai: CIC-2018 S3-bruteforce 0,89% → 85,73%, S3-dos 31,66% → 48,55%; UNSW S3-exploit-web 44,33% → 53,46%; S3-other (Infilteration) chỉ 1,21%
+  - [x] S4 cả hai hướng · XGBoost DR 6,64% (UNSW → CIC-2018) và 1,15% (CIC-2018 → UNSW); Isolation Forest FPR 11,57% và 42,90%
+  - [x] Notebook `B03_scenarios_s3_s4`, mục 2–3 · `b8_s3-zeroday.csv`, `b8_s4-cross-dataset.csv`
+  - [x] Giao dự đoán và mô hình tốt nhất ở S4 cho A ở mốc tuần 3 · dự đoán ở `results/preds/{bộ}_S4_*.parquet` (không commit, tạo lại bằng `make classify`, `make anomaly`); A9, A10 tự train XGBoost ở S4
+- [x] **B9 · Confusion matrix theo kịch bản** · tuần 3–4 · 🔴 · R3
+  - [x] Các cặp lớp hay nhầm và nhận xét (`B03_scenarios_s3_s4`, mục 4) · `b9_top-confusions.csv` · CIC-2018 S2: other → benign 71,07%, exploit-web → dos 87,31%; benign → other còn 73 flow (bản `class_weight`: 5.540) · S4: XGBoost gán Benign 93,36% và 98,85% flow tấn công
+- [x] **B10 · Phân tích dịch chuyển giữa hai mạng** · tuần 4 · 🟡 · R3
+  - [x] `shift.adversarial_validation`: phân biệt Benign của UNSW và CIC · CV ROC-AUC 0,999999
+  - [x] `shift.ks_table`: KS test theo từng đặc trưng · 24/39 cột có KS ≥ 0,5
+  - [x] Liên hệ với kết quả S4 và SHAP (`B04_shift_analysis`) · 19/12 thêm đối chiếu với `a9_importance.csv`: 83,8% (UNSW) và 65,4% (CIC-2018) tổng |SHAP| của XGBoost ở S1 nằm trên các cột KS ≥ 0,5
+- [x] **B11 · Conformal anomaly detection** · tuần 4 · 🟢 · R4
+  - [x] Tập hiệu chuẩn 20% Benign (`splits.add_calibration`)
+  - [x] `conformal.conformal_pvalues` và `conformal.alert`
+  - [x] Kiểm chứng FPR ≤ α ở S1/S2 · α từ 0,005 đến 0,10: FPR vượt α nhiều nhất 0,22 điểm %
+  - [x] Chỉ ra bảo đảm bị phá ở S4 (`B05_conformal`) · α = 0,01: Isolation Forest 11,57% / 42,90%, One-Class SVM 72,32% / 69,38%
+  - [x] Giao bộ bất thường đã train và ngưỡng conformal cho A ở mốc tuần 4 · không lưu mô hình: B12 train lại bộ phát hiện như `make anomaly` (cùng seed) trong `scripts/05_run_adversarial.py`
 - [ ] **B12 · Đánh giá đối kháng mức 2** · tuần 5 · 🟡 · R4
   - [ ] Nhận các flow đã né bộ phân loại từ A12
   - [ ] Cho đi qua bộ bất thường, tính tỉ lệ bị bắt lại (`B05_conformal`, mục 3; TODO trong `scripts/05_run_adversarial.py`)
-- [ ] **B13 · (Tuỳ chọn) So sánh hai cách xếp** · tuần 5 · 🟢 · R3
-  - [ ] `hybrid.combine_filter_first`: “lọc bất thường trước”
-  - [ ] So với “phân loại trước”: Detection Rate, FPR, họ tấn công bị đánh rơi
+- [x] **B13 · (Tuỳ chọn) So sánh hai cách xếp** · tuần 5 · 🟢 · R3
+  - [x] `hybrid.combine_filter_first`: “lọc bất thường trước”
+  - [x] So với “phân loại trước”: Detection Rate, FPR, họ tấn công bị đánh rơi · `b13_order-comparison.csv`, `B05_conformal` mục 4 · 19/12: S2 DR 95,60% → 22,29% (UNSW), 94,26% → 16,94% (CIC-2018) khi lọc bất thường trước
 - [ ] **B14 · (Tuỳ chọn) Autoencoder hoặc bộ thứ ba NF-ToN-IoT-v2** · tuần 5 · 🟢 · R4 (chọn một)
   - [ ] Autoencoder so với Isolation Forest (bỏ dấu `#` trước `torch` trong `requirements.txt`)
   - [ ] Hoặc: train trên hai bộ, test trên bộ thứ ba

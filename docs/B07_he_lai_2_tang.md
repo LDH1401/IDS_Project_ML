@@ -3,6 +3,8 @@
 > **File code:** [src/models/hybrid.py](file:///d:/IDS_Project_ML/src/models/hybrid.py), [scripts/04_run_anomaly_hybrid.py](file:///d:/IDS_Project_ML/scripts/04_run_anomaly_hybrid.py)  
 > **Test:** [tests/test_hybrid.py](file:///d:/IDS_Project_ML/tests/test_hybrid.py) · **Notebook:** [notebooks/B02_anomaly_hybrid.ipynb](file:///d:/IDS_Project_ML/notebooks/B02_anomaly_hybrid.ipynb) (Mục 3)
 
+> **Cập nhật 19/12:** số liệu dưới đây là của bản chạy ngày 18/12, khi bộ phân loại (và XGBoost trong hệ lai) còn dùng `class_weight="balanced"`. Từ A7, mặc định là `DEFAULT_IMBALANCE = "none"`; số mới nằm ở phần nhận xét của notebook B02, B03, B05, các file `results/metrics/b*.csv` và bản tóm tắt `docs/B_report.md`. Số của các bộ phát hiện bất thường (B5, B11) và B10 không đổi.
+
 ---
 
 ## 1. Mục tiêu & Kiến trúc Hệ lai 2 tầng
