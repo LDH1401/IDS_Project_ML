@@ -1,6 +1,6 @@
-"""Bộ phân loại có giám sát; chạy TRƯỚC trong hệ lai.  Phụ trách: A (A6–A8)
+"""Bộ phân loại có giám sát; chạy TRƯỚC trong hệ lai.  Phụ trách: A (A6–A8, A14)
 
-Thư viện nặng (xgboost, optuna, imblearn) import bên trong hàm để module nhẹ khi chưa cần.
+Thư viện nặng (xgboost, optuna, imblearn, tabpfn) import bên trong hàm để module nhẹ khi chưa cần.
 
 Cách dùng (A6):
     model = make_classifier("xgb")                        # Pipeline chưa fit
@@ -8,6 +8,7 @@ Cách dùng (A6):
     y_pred, score = predict_with_score(model, test[cols])  # score: điểm "là tấn công"
 Đặc trưng sau tiền xử lý (SHAP, A9): preprocessor(model).transform(X); mô hình đã fit: model[-1].
 Tuning (A8): study = tune("xgb", X, y); make_classifier("xgb", params=study.best_params).
+TabPFN (A14): make_classifier("tabpfn"), train trên training_rows(train, "tabpfn") (tối đa 10 nghìn dòng).
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from sklearn.utils.validation import check_is_fitted
 from src import config, preprocessing
 
 MODEL_NAMES = ("lr", "nb", "knn", "dt", "svm", "rf", "xgb")
+OPTIONAL_MODELS = ("tabpfn",)         # A14, cần thư viện tabpfn; make classify không chạy (xem make tabpfn)
 IMBALANCE_OPTIONS = ("none", "class_weight", "undersample", "smote")
 DEFAULT_IMBALANCE = "none"            # A7 chọn (A02 mục 3); scripts/03_run_classifiers.py dùng cùng giá trị
 TREE_MODELS = ("dt", "rf", "xgb")     # kind="tree" (trừ khi smote); các mô hình còn lại dùng kind="distance"
@@ -29,8 +31,12 @@ PREDICT_CHUNK_ROWS = 100_000          # predict_with_score: số dòng mỗi lư
 SAMPLER_STEP = "sample"               # tên bước lấy mẫu trong Pipeline (undersample, smote)
 SMOTE_K_NEIGHBORS = 5                 # SMOTE: số láng giềng cùng lớp dùng để nội suy
 XGB_PARAMS = {"n_estimators": 300, "learning_rate": 0.1, "max_depth": 8}   # tham số của A6
-# SVM và KNN không chạy nổi trên hàng triệu dòng: giới hạn số dòng train (kế hoạch mục 8.3, training_rows)
-MAX_TRAIN_ROWS = {"svm": 50_000, "knn": 100_000}
+# A14: 2 lượt ensemble thay cho mặc định 8 của thư viện để chạy kịp trên CPU; ở 1.000 dòng train, 8 lượt chậm hơn
+# 3,5–5,6 lần mà macro-F1 chỉ chênh −0,001 (UNSW) và +0,005 (CIC-2018) (results/metrics/a14_estimators.csv)
+TABPFN_PARAMS = {"n_estimators": 2}
+# SVM và KNN không chạy nổi trên hàng triệu dòng: giới hạn số dòng train (kế hoạch mục 8.3, training_rows).
+# TabPFN v2 được huấn luyện trước cho tối đa 10 nghìn dòng train.
+MAX_TRAIN_ROWS = {"svm": 50_000, "knn": 100_000, "tabpfn": 10_000}
 SUBSAMPLE_MIN_PER_CLASS = 1_000       # training_rows: họ có không quá chừng này dòng giữ hết
 TUNE_SPLITS = 5                       # tune: số fold của Stratified K-fold
 TUNABLE_MODELS = ("xgb",)             # mô hình có không gian tìm kiếm trong tune (_suggest)
@@ -42,7 +48,7 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
                     params: dict | None = None):
     """Trả về Pipeline CHƯA fit: tiền xử lý + (bước lấy mẫu) + mô hình.  (A6, A7, A8)
 
-    Các bước: các bước của preprocessing.build_preprocessor ("columns"; kind="tree" cho dt, rf, xgb,
+    Các bước: các bước của preprocessing.build_preprocessor ("columns"; kind="tree" cho dt, rf, xgb, tabpfn,
     kind="distance" cho lr, nb, knn, svm và cho mọi mô hình khi imbalance="smote"), bước SAMPLER_STEP nếu
     imbalance là "undersample" hoặc "smote", rồi "model". Pipeline của imblearn: bước lấy mẫu chỉ chạy lúc
     fit, predict và transform bỏ qua nó. imblearn không nhận Pipeline lồng ở giữa nên các bước tiền xử lý
@@ -57,6 +63,9 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
              (xem scripts/03_run_classifiers.py)
         rf   RandomForestClassifier, 100 cây
         xgb  XGBClassifier (hist), XGB_PARAMS: 300 vòng, learning_rate=0.1, max_depth=8
+        tabpfn  TabPFN v2 (A14; OPTIONAL_MODELS, không có trong MODEL_NAMES), TABPFN_PARAMS; xem _estimator.
+             Tiền xử lý kind="tree" với one_hot=False: TabPFN tự xử lý cột hạng mục, và chạy chậm dần theo
+             số cột. Chỉ train trên tập con (training_rows, MAX_TRAIN_ROWS)
     params: ghi đè tham số của mô hình, đặt tên như ở mô hình gốc, ví dụ {"max_depth": 6} cho xgb (tham số
         tìm được bằng tune, A8). svm gồm hai bước nên ghi cả tên bước: {"svc__C": 0.5}.
 
@@ -66,6 +75,7 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
         "class_weight"  trọng số lớp "balanced" = n / (số lớp × số dòng của lớp). XGBoost, GaussianNB không
                         có tham số class_weight nên nhận sample_weight tương đương (LabelEncodedClassifier);
                         với GaussianNB điều này nghĩa là xác suất tiên nghiệm đều nhau giữa các lớp.
+                        TabPFN nhận balance_probabilities=True (chia xác suất cho tỉ lệ của lớp trong train).
                         KNN không có cơ chế trọng số lớp: "class_weight" với knn giống hệt "none".
         "undersample"   bỏ bớt dòng Benign ngẫu nhiên cho bằng tổng số dòng tấn công (Benign : tấn công = 1 : 1);
                         các họ tấn công giữ nguyên. Xem undersample_strategy.
@@ -81,14 +91,15 @@ def make_classifier(name: str, imbalance: str = DEFAULT_IMBALANCE, seed: int = c
         chỉ áp dụng cho dữ liệu đưa vào fit: script giới hạn số dòng train của svm, knn TRƯỚC khi fit, nên
         việc lấy mẫu áp dụng trên tập con đó.
     """
-    if name not in MODEL_NAMES:
-        raise ValueError(f"name phải là một trong {MODEL_NAMES}, nhận {name!r}")
+    if name not in (*MODEL_NAMES, *OPTIONAL_MODELS):
+        raise ValueError(f"name phải là một trong {(*MODEL_NAMES, *OPTIONAL_MODELS)}, nhận {name!r}")
     if imbalance not in IMBALANCE_OPTIONS:
         raise ValueError(f"imbalance phải là một trong {IMBALANCE_OPTIONS}, nhận {imbalance!r}")
     from imblearn.pipeline import Pipeline
 
-    kind = "tree" if name in TREE_MODELS and imbalance != "smote" else "distance"
-    steps = list(preprocessing.build_preprocessor(kind=kind, seed=seed).steps)
+    kind = "tree" if name in (*TREE_MODELS, "tabpfn") and imbalance != "smote" else "distance"
+    one_hot = not (name == "tabpfn" and kind == "tree")
+    steps = list(preprocessing.build_preprocessor(kind=kind, seed=seed, one_hot=one_hot).steps)
     if imbalance in ("undersample", "smote"):
         steps.append((SAMPLER_STEP, _sampler(imbalance, seed)))
     class_weight = "balanced" if imbalance == "class_weight" else None
@@ -370,7 +381,28 @@ def _estimator(name: str, class_weight: str | None, seed: int):
     if name == "rf":
         from sklearn.ensemble import RandomForestClassifier
         return RandomForestClassifier(n_estimators=100, class_weight=class_weight, n_jobs=-1, random_state=seed)
+    if name == "tabpfn":
+        return _tabpfn(class_weight, seed)
     from xgboost import XGBClassifier
     return LabelEncodedClassifier(
         XGBClassifier(**XGB_PARAMS, tree_method="hist", random_state=seed),
         class_weight=class_weight)
+
+
+def _tabpfn(class_weight: str | None, seed: int):
+    """TabPFN v2 (A14): mô hình đã huấn luyện trước, "fit" chỉ lưu tập train làm ngữ cảnh, dự đoán bằng một
+    lượt chạy transformer trên cả tập train lẫn các dòng cần dự đoán.
+
+    - Bản v2 tải được không cần tài khoản; các bản mới hơn (v2.5 trở đi) bắt đăng nhập Prior Labs để chấp
+      nhận giấy phép. Trọng số (29 MB) tải về thư mục cache ở lần fit đầu tiên.
+    - device="auto": GPU nếu có, không thì CPU. TabPFN mặc định từ chối chạy trên CPU với hơn 1.000 dòng vì
+      chậm; ignore_pretraining_limits=True bỏ kiểm tra đó (và cả giới hạn 10 nghìn dòng train: tự giữ bằng
+      training_rows).
+    - Thời gian dự đoán tăng theo số dòng train × (số dòng train + số dòng cần dự đoán) × số cột × số lượt
+      ensemble (n_estimators); xem scripts/03_run_tabpfn.py.
+    """
+    from tabpfn import TabPFNClassifier
+    from tabpfn.constants import ModelVersion
+    return TabPFNClassifier.create_default_for_version(
+        ModelVersion.V2, **TABPFN_PARAMS, balance_probabilities=class_weight == "balanced",
+        ignore_pretraining_limits=True, random_state=seed)

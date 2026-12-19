@@ -90,9 +90,9 @@
   - [x] So sánh với tăng cường bằng nhiễu ngẫu nhiên cùng số mẫu · `attacks.noise_augmentation` · vòng 1 nhiễu tốt hơn hẳn (0,959 và 0,996 so với 0,094 và 0,907), vòng 3 kém hơn một chút (0,973 và 0,996 so với 0,988 và 0,999); FPR ở CIC-2018 lên 0,18%
   - [x] Feature squeezing · `attacks.squeeze`, `make_squeezed` (làm tròn xuống lũy thừa của 2 các cột độ lớn) · không giúp gì với `stack` (Recall vẫn 0 và 0,085); thêm cách bỏ ba cột đặt được (MIN_TTL, MAX_TTL, TCP_WIN_MAX_IN): Recall dưới `stack` 0,962 và 0,982, macro-F1 giảm khoảng 0,004
   - [x] Bảng đánh đổi giữa độ bền và FPR · `a13_defenses.csv`, hình `a13_defenses.png`, mục 4 và ý 6–8 của `A04_adversarial`
-- [ ] **A14 · (Tuỳ chọn) TabPFN** · tuần 5 · 🟢 · R4
-  - [ ] Bỏ dấu `#` trước `tabpfn` trong `requirements.txt`
-  - [ ] So sánh với XGBoost trên tập con ≤ 10 nghìn flow
+- [x] **A14 · (Tuỳ chọn) TabPFN** · tuần 5 · 🟢 · R4
+  - [x] Bỏ dấu `#` trước `tabpfn` trong `requirements.txt` · `tabpfn>=10.5` (khoá 10.5.0, kèm torch 2.16.0; máy không có GPU cài torch bản CPU trước, xem README) · dùng trọng số TabPFN v2 công khai, tự tải lần đầu (29 MB, không cần đăng nhập); bản 2.5 trở lên phải đăng nhập Prior Labs nên không dùng · `make_classifier("tabpfn")`: 2 lượt ensemble thay cho 8, mã giao thức không one-hot (`build_preprocessor(one_hot=False)`, 39 cột thay vì khoảng 100)
+  - [x] So sánh với XGBoost trên tập con ≤ 10 nghìn flow · 19/12: `make tabpfn` (`scripts/03_run_tabpfn.py`, khoảng 2 giờ cả hai bộ), notebook `A05_tabpfn`, hình `a14_learning-curve.png`, nhật ký task `A14` · S2, tập con 1.000 / 3.000 / 10.000 dòng train (mỗi họ ít nhất 10%), chấm trên 5.000 flow test; XGBoost 5 tập con mỗi cỡ · TabPFN hơn XGBoost 0,012–0,024 macro-F1 ở 5/6 cặp (bộ, cỡ), phần hơn nằm ở các họ nhỏ (UNSW: recon, bot-backdoor); CIC-2018 10.000 dòng thua 0,014 · dự đoán 5.000 flow mất 2.074–2.414 giây khi train 10.000 dòng (XGBoost dưới 0,4 giây); chấm cả tập test S2 ước tính 20 giờ (UNSW) và 5 giờ (CIC-2018) · trên toàn bộ tập test S2, XGBoost train trên toàn bộ train (0,581 và 0,769) hơn XGBoost train trên tập con (0,422–0,526 và 0,639–0,734)
 - [ ] **A15 · Viết báo cáo phần của A** · tuần 5 · 🔴
   - [ ] Phương pháp: tiền xử lý, bộ phân loại
   - [ ] Phân tích lỗi: SHAP, shortcut, case study

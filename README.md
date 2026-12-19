@@ -39,6 +39,7 @@ Bài tập lớn Machine Learning. Câu hỏi trung tâm: **Accuracy 99% có th�
 ```bash
 python -m venv .venv                    # cần Python >= 3.12
 source .venv/bin/activate               # Windows: .venv\Scripts\activate
+pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu   # chỉ khi máy không có GPU
 pip install -r requirements-lock.txt    # đúng các phiên bản cả nhóm đã chốt
 make test                               # test của hàm chưa cài đặt sẽ được bỏ qua (skipped)
 ```

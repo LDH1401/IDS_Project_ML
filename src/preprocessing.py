@@ -75,7 +75,7 @@ def feature_columns(df: pd.DataFrame, exclude_groups: tuple[str, ...] = ()) -> l
 
 def build_preprocessor(kind: str = "tree", select_k: int | None = None,
                        pca_components: int | float | None = None, select_by: str = "mi",
-                       seed: int = config.RANDOM_STATE) -> Pipeline:
+                       seed: int = config.RANDOM_STATE, one_hot: bool = True) -> Pipeline:
     """Trả về Pipeline tiền xử lý CHƯA fit.  (A5)
 
     kind="tree":     cho Decision Tree, Random Forest, XGBoost: cột số giữ nguyên, trừ việc chặn trên
@@ -84,6 +84,9 @@ def build_preprocessor(kind: str = "tree", select_k: int | None = None,
                      log1p cho cột độ lớn, rồi StandardScaler cho mọi cột số
     Cả hai kiểu: PROTOCOL, L7_PROTO lấy phần nguyên (L7_PROTO 7.178 là HTTP.Amazon → 7 là HTTP) rồi
     one-hot; giá trị hiếm (RARE_MIN_FREQUENCY) và giá trị chưa gặp lúc train vào chung một cột.
+    one_hot=False (chỉ với kind="tree"): hai cột này giữ phần nguyên, không one-hot, nên đầu ra có đúng các
+                    cột đầu vào. Dành cho mô hình tự xử lý cột hạng mục: TabPFN (A14) chạy chậm dần theo số
+                    cột, mà one-hot trên vài nghìn dòng train biến 39 cột thành khoảng 100.
 
     select_k:       giữ select_k cột có điểm cao nhất theo select_by: "mi" (mutual information) hoặc
                     "rf" (độ quan trọng của Random Forest). Cần nhãn y khi fit, nên bộ phát hiện
@@ -102,6 +105,8 @@ def build_preprocessor(kind: str = "tree", select_k: int | None = None,
         raise ValueError(f"select_k phải là số nguyên ≥ 1 hoặc None, nhận {select_k!r}")
     if pca_components is not None and kind != "distance":
         raise ValueError('PCA cần dữ liệu đã log1p và chuẩn hoá: dùng kind="distance"')
+    if not one_hot and kind != "tree":
+        raise ValueError('one_hot=False chỉ dùng với kind="tree": mã giao thức không chuẩn hoá theo khoảng cách được')
 
     cfg = config.load_yaml("features")
     categorical, codes = tuple(cfg["categorical"]), tuple(cfg["codes"])
@@ -116,7 +121,7 @@ def build_preprocessor(kind: str = "tree", select_k: int | None = None,
     category_step = Pipeline([
         ("integer", FunctionTransformer(_integer_part, feature_names_out="one-to-one")),
         ("onehot", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=RARE_MIN_FREQUENCY,
-                                 sparse_output=False)),
+                                 sparse_output=False) if one_hot else "passthrough"),
     ])
     columns = ColumnTransformer([
         ("magnitude", magnitude_step, partial(_columns, names=not_magnitude, inside=False)),
