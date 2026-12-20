@@ -159,9 +159,9 @@
 - [x] **B13 · (Tuỳ chọn) So sánh hai cách xếp** · tuần 5 · 🟢 · R3
   - [x] `hybrid.combine_filter_first`: “lọc bất thường trước”
   - [x] So với “phân loại trước”: Detection Rate, FPR, họ tấn công bị đánh rơi · `b13_order-comparison.csv`, `B05_conformal` mục 4 · 19/12: S2 DR 95,60% → 22,29% (UNSW), 94,26% → 16,94% (CIC-2018) khi lọc bất thường trước
-- [ ] **B14 · (Tuỳ chọn) Autoencoder hoặc bộ thứ ba NF-ToN-IoT-v2** · tuần 5 · 🟢 · R4 (chọn một)
-  - [ ] Autoencoder so với Isolation Forest (bỏ dấu `#` trước `torch` trong `requirements.txt`)
-  - [ ] Hoặc: train trên hai bộ, test trên bộ thứ ba
+- [x] **B14 · (Tuỳ chọn) Autoencoder hoặc bộ thứ ba NF-ToN-IoT-v2** · tuần 5 · 🟢 · R4 (chọn một)
+  - [x] Autoencoder so với Isolation Forest (bỏ dấu `#` trước `torch` trong `requirements.txt`) · `AutoencoderDetector` (`src/models/anomaly.py`, tuỳ chọn `OPTIONAL_MODELS`), `make autoencoder` (`scripts/04_run_autoencoder.py`), notebook `B06_autoencoder`, `docs/B14_autoencoder.md` · S1/S2 DR (FPR ≈ 1%): UNSW `85,41%` / `57,35%` (IF `32,29%` / `22,29%`), CIC-2018 `53,49%` / `39,99%` (IF `22,40%` / `16,94%`); hệ lai S3 zero-day `unsw exploit-web` `76,45%` (IF `54,23%`), `cic2018 dos` `72,75%` (IF `49,56%`); S4 vỡ nặng (`FPR 98,93%` / `95,46%` so với IF `11,57%` / `42,90%`)
+  - [ ] Hoặc: train trên hai bộ, test trên bộ thứ ba *(không chọn — đã làm Autoencoder)*
 - [x] **B15 · Tổng hợp kết quả chính** · tuần 5 · 🔴 · R3
   - [x] `plots.plot_scenario_drop` · Detection Rate và FPR (trục log) theo S1 → S4, mỗi bộ một cột ô; tô màu XGBoost, Isolation Forest, hệ lai, các mô hình khác màu xám; `tests/test_report.py`
   - [x] `make report`: bảng mô hình × kịch bản (`b15_main-table.csv`), biểu đồ sụt giảm S1 → S4 (`b15_s1-s4-drop.png`) · 19/12, khoảng 3 phút cho 200 file dự đoán; bảng chính gồm 7 bộ phân loại (cấu hình mặc định), 4 bộ phát hiện, hệ lai; thêm `b15_dr-fpr.csv` vì macro-F1 ở S3 của bộ phân loại bị chặn khoảng 0,5 · Detection Rate của XGBoost S1 → S4: 97,79% → 94,40% → 71,71% → 6,64% (UNSW), 96,05% → 94,22% → 10,90% → 1,15% (CIC-2018)

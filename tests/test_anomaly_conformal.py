@@ -108,3 +108,38 @@ def test_ve_ti_le_bat_lai():
     assert [t.get_text() for t in axes[0].texts] == ["3,9%", "43,0%"]      # nhãn ghi tỉ lệ sau khi bị sửa
     assert len(fig.legends[0].get_texts()) == 3
     plt.close(fig)
+
+
+def test_autoencoder_ngoai_model_names_va_cham_diem_ngoai_lai():
+    pytest.importorskip("torch")
+    assert "autoencoder" in anomaly.OPTIONAL_MODELS
+    assert "autoencoder" not in anomaly.MODEL_NAMES
+
+    df = make_flows(350, seed=42, n_duplicates=0)
+    cols = preprocessing.feature_columns(df)
+    benign = df[df[config.LABEL_BIN] == 0][cols].reset_index(drop=True)
+    X_train = benign.iloc[:200]
+    X_normal = benign.iloc[200:]
+
+    X_outlier = X_normal.copy()
+    X_outlier["IN_BYTES"] = 1e9
+    X_outlier["OUT_BYTES"] = 1e9
+    X_outlier["IN_PKTS"] = 1e6
+    X_outlier["FLOW_DURATION_MILLISECONDS"] = 4_294_000
+
+    det = anomaly.make_detector("autoencoder", seed=config.RANDOM_STATE)
+    det[-1].set_params(epochs=6, batch_size=64)
+    with pytest.raises(NotFittedError):
+        check_is_fitted(det[-1])
+
+    det.fit(X_train)
+    assert det[-1].best_epoch_ >= 1
+    assert len(det[-1].train_losses_) >= 1
+    assert len(det[-1].val_losses_) == len(det[-1].train_losses_)
+
+    s_norm = anomaly.anomaly_score(det, X_normal)
+    s_out = anomaly.anomaly_score(det, X_outlier)
+    assert s_norm.shape == (len(X_normal),)
+    assert s_out.shape == (len(X_outlier),)
+    assert np.isfinite(s_norm).all() and np.isfinite(s_out).all()
+    assert float(np.median(s_out)) > float(np.median(s_norm))

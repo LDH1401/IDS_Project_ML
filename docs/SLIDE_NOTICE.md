@@ -67,3 +67,9 @@
   4. **Chuyển mạng (S4) là bài toán dịch chuyển phân phối (`AUC ≈ 1,0`):** Cần hiệu chuẩn Conformal lại trực tiếp trên tập `cal` Benign tại chính mạng đích thay vì bê nguyên ngưỡng từ mạng phòng lab.
   5. **Đối kháng (B12):** sửa TTL và cửa sổ TCP để né XGBoost cũng làm flow trông bình thường hơn với `Isolation Forest`, nên hệ lai chỉ còn Recall `3,9%` (UNSW) và `18,9%` (CIC-2018) trên mẫu.
 - **Hình và bảng tổng hợp (B15, `make report`, notebook `C01_results_summary`):** `results/figures/b15_s1-s4-drop.png` (Detection Rate và FPR theo S1 → S4, tô màu XGBoost, Isolation Forest, hệ lai); bảng macro-F1 `b15_main-table.csv` và Detection Rate/FPR `b15_dr-fpr.csv`. Khi trình bày: macro-F1 ở S3 của bộ phân loại và hệ lai bị chặn khoảng `0,5` (không thể gọi đúng tên họ chưa từng thấy) → so S3 bằng Detection Rate.
+
+## B14 (Mở rộng / Phụ lục / Phản biện · Autoencoder PyTorch vs Isolation Forest)
+- **Con số ấn tượng nhất để nhấn mạnh trong Q&A hoặc slide phụ lục:**
+  - Trong cùng mạng (`FPR ≈ 1%`), Autoencoder **thắng áp đảo** Isolation Forest: **UNSW S1 `85,41%` vs `32,29%`**, **UNSW S2 `57,35%` vs `22,29%`**, **CIC S2 `39,99%` vs `16,94%`**; khi ghép hệ lai trên zero-day, `unsw S3-exploit-web` nhảy **`54,23% → 76,45%`**, `cic2018 S3-dos` nhảy **`49,56% → 72,75%`** (thậm chí `predict` nhanh hơn `3×–6,5×`!).
+  - **Nghịch lý đắt giá ở S4:** Học càng sát manifold `Benign` mạng nguồn thì sang mạng mới càng vỡ nặng — **FPR của Autoencoder nổ lên `98,93%` / `95,46%`** (tệ hơn hẳn `iforest` `11,57%` / `42,90%`).
+- **Hình nên dùng:** `results/figures/b14_ae-vs-iforest-s1-s4.png`, `b14_hybrid-s3-zeroday.png`, `b14_loss-and-conformal.png`.

@@ -101,10 +101,20 @@
   - Kiến trúc `filter_first` (`combine_filter_first`) đặt Tầng 1 lên trước làm nút cổ chai, đánh rơi toàn bộ các tấn công đã biết có điểm bất thường dưới ngưỡng $\alpha = 0,01$: `DR` trên S2 tụt từ **`95,60% → 22,29%`** (UNSW) và **`94,26% → 16,94%`** (CIC-2018); `Macro-F1` sụt mạnh (`0,5807 → 0,3094` và `0,7682 → 0,3625`).
   - Kiến trúc **`classify_first` (`combine`)** kết hợp theo phép hợp cảnh báo, vừa bảo toàn toàn bộ `DR` tấn công đã biết vừa cứu zero-day (`cic2018 S3-bruteforce`: `85,73%` so với `84,84%` của `filter_first`; `cic2018 S3-dos`: `48,55%` so với `16,90%`).
 
+### 6.4 Mở rộng: Autoencoder (PyTorch) so với Isolation Forest (B14)
+- **Hình chèn:** `results/figures/b14_ae-vs-iforest-s1-s4.png`, `results/figures/b14_alert-rate-by-family.png`, `results/figures/b14_hybrid-s3-zeroday.png`, `results/figures/b14_loss-and-conformal.png`.
+- **Bảng số liệu nguồn:** `results/metrics/b14_ae-vs-iforest.csv`, `b14_alert-rate-by-family.csv`, `b14_hybrid-ae-vs-iforest.csv`, `b14_conformal-sweep.csv`, `b14_loss-curves.csv`.
+- **Ý chính cần viết:**
+  - Xây dựng `AutoencoderDetector` (`64→32→16→32→64`, `LayerNorm`, `Dropout(0.1)`, `AdamW`, early stopping trên 10% nội bộ `Benign` train), chấm điểm bằng `MSE` tái tạo kết hợp Conformal p-value.
+  - **Trong cùng mạng (S1/S2):** Autoencoder vượt xa `iforest` về cả DR, PR-AUC và tốc độ suy luận: UNSW S1 **`85,41%` vs `32,29%`** (`PR-AUC 0,7872` vs `0,4253`), UNSW S2 **`57,35%` vs `22,29%`**, CIC-2018 S1 **`53,49%` vs `22,40%`**, CIC-2018 S2 **`39,99%` vs `16,94%`**; thời gian `predict` nhanh hơn `3×–6,5×` (đổi lại `fit` trên CPU chậm hơn `7×–16×`).
+  - **Hệ lai 2 tầng trên S3 Zero-day:** Thay `iforest` bằng `autoencoder` nâng mạnh DR ở `unsw S3-exploit-web` (**`54,23% → 76,45%`**, `+22,22` điểm %) và `cic2018 S3-dos` (**`49,56% → 72,75%`**, `+23,19` điểm %), giữ FPR gần như không đổi (`1,07%` / `1,19%`). Riêng `unsw S3-recon`, `iforest` đơn lẻ nhỉnh hơn (`59,26%` vs `42,27%`), còn `cic2018 S3-other` (*Infilteration*) vẫn là điểm mù của NetFlow (`1,21%` vs `2,48%`).
+  - **Đánh đổi S4:** Do bám sát manifold `Benign` mạng nguồn, Autoencoder làm Conformal vỡ nặng hơn hẳn `iforest` trên S4 (`FPR = 98,93%` UNSW→CIC và `95,46%` CIC→UNSW so với `11,57%` / `42,90%`).
+
 ---
 
 ## Checklist đầu việc còn chờ Thành viên A để chốt đồ án (B15, B16)
 - [x] **B12:** Nhận flow đối kháng từ A12 để chạy mục 3 `B05_conformal.ipynb` + sinh `b12_*.png` (19/12: `b12_recapture.csv`, `b12_recapture.png`; threat `stack`: Isolation Forest chỉ bắt lại 3,9% / 11,6% flow đã né XGBoost).
 - [x] **Đối chiếu A9 SHAP:** Liên kết top đặc trưng SHAP của A9 với bảng KS/Adv ở cuối `B04_shift_analysis.ipynb` (19/12, mục 3 và ý 4: 83,8% / 65,4% tổng |SHAP| ở S1 nằm trên các cột KS ≥ 0,5).
+- [x] **B14:** Autoencoder (PyTorch) so với Isolation Forest trên S1–S4 (`B06_autoencoder.ipynb`, `b14_*.csv`, `b14_*.png`, `docs/B14_autoencoder.md`).
 - [x] **B15:** Ghép kết quả A + B vào bảng tổng hợp toàn hệ thống, hình `b15_*.png` (19/12: `make report` → `b15_main-table.csv`, `b15_dr-fpr.csv`, `b15_s1-s4-drop.png`; notebook `C01_results_summary` mục 1–3).
 - [ ] **B16:** Viết hoàn chỉnh Google Docs và slide thuyết trình.

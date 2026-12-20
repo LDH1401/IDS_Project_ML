@@ -18,6 +18,7 @@ from sklearn.utils.validation import check_is_fitted
 from src import config, preprocessing
 
 MODEL_NAMES = ("iforest", "ocsvm", "lof", "kmeans")
+OPTIONAL_MODELS = ("autoencoder",)  # B14, cần thư viện torch; make anomaly không chạy (xem make autoencoder)
 
 
 class _SubsampleScoreWrapper(BaseEstimator):
@@ -98,16 +99,226 @@ class KMeansDetector(BaseEstimator):
         return -np.concatenate(dists).astype(float, copy=False)
 
 
+class AutoencoderDetector(BaseEstimator):
+    """Autoencoder học tái tạo lưu lượng Benign (PyTorch); điểm bất thường = MSE tái tạo.  (B14)
+
+    torch được import bên trong hàm để module nhẹ khi chưa cần.
+    """
+
+    def __init__(
+        self,
+        hidden_dims: tuple[int, ...] = (64, 32),
+        latent_dim: int = 16,
+        dropout: float = 0.1,
+        lr: float = 1e-3,
+        weight_decay: float = 1e-4,
+        batch_size: int = 1024,
+        score_batch_size: int = 32_768,
+        epochs: int = 20,
+        patience: int = 4,
+        val_fraction: float = 0.1,
+        max_samples: int = 200_000,
+        clip_value: float = 20.0,
+        random_state: int = config.RANDOM_STATE,
+    ):
+        self.hidden_dims = hidden_dims
+        self.latent_dim = latent_dim
+        self.dropout = dropout
+        self.lr = lr
+        self.weight_decay = weight_decay
+        self.batch_size = batch_size
+        self.score_batch_size = score_batch_size
+        self.epochs = epochs
+        self.patience = patience
+        self.val_fraction = val_fraction
+        self.max_samples = max_samples
+        self.clip_value = clip_value
+        self.random_state = random_state
+
+    def _to_clean_array(self, X) -> np.ndarray:
+        if hasattr(X, "toarray"):
+            X = X.toarray()
+        arr = np.asarray(X, dtype=np.float32)
+        if arr.ndim != 2:
+            raise ValueError(f"AutoencoderDetector yêu cầu mảng 2 chiều, nhận được dạng {arr.shape}")
+        arr = np.nan_to_num(arr, nan=0.0, posinf=self.clip_value, neginf=-self.clip_value)
+        return np.clip(arr, -self.clip_value, self.clip_value)
+
+    @staticmethod
+    def _build_network(input_dim: int, hidden_dims: tuple[int, ...], latent_dim: int, dropout: float):
+        import torch.nn as nn
+
+        enc_layers: list[nn.Module] = []
+        in_d = input_dim
+        for i, h in enumerate(hidden_dims):
+            enc_layers.append(nn.Linear(in_d, h))
+            if i == 0:
+                enc_layers.append(nn.LayerNorm(h))
+            enc_layers.append(nn.ReLU())
+            if i == 0 and dropout > 0:
+                enc_layers.append(nn.Dropout(dropout))
+            in_d = h
+        enc_layers.append(nn.Linear(in_d, latent_dim))
+
+        dec_layers: list[nn.Module] = []
+        in_d = latent_dim
+        for h in reversed(hidden_dims):
+            dec_layers.append(nn.Linear(in_d, h))
+            dec_layers.append(nn.ReLU())
+            in_d = h
+        dec_layers.append(nn.Linear(in_d, input_dim))
+
+        class _TabularAutoencoder(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.encoder = nn.Sequential(*enc_layers)
+                self.decoder = nn.Sequential(*dec_layers)
+
+            def forward(self, x):
+                return self.decoder(self.encoder(x))
+
+        return _TabularAutoencoder()
+
+    def _mean_mse(self, model, data_tensor, torch_mod) -> float:
+        model.eval()
+        total_sq = 0.0
+        n_rows = data_tensor.shape[0]
+        with torch_mod.no_grad():
+            for start in range(0, n_rows, self.score_batch_size):
+                xb = data_tensor[start : start + self.score_batch_size]
+                recon = model(xb)
+                total_sq += float(((recon - xb) ** 2).mean(dim=1).sum().item())
+        return total_sq / n_rows
+
+    def fit(self, X, y=None):
+        import torch
+        import torch.nn as nn
+
+        X_arr = self._to_clean_array(X)
+        if len(X_arr) == 0:
+            raise ValueError("Không thể fit AutoencoderDetector trên tập rỗng")
+
+        rng = np.random.default_rng(self.random_state)
+        torch.manual_seed(self.random_state)
+
+        if len(X_arr) > self.max_samples:
+            keep = np.sort(rng.choice(len(X_arr), size=self.max_samples, replace=False))
+            X_fit = X_arr[keep]
+        else:
+            X_fit = X_arr
+
+        n_total, input_dim = X_fit.shape
+        use_val = n_total >= 20 and 0.0 < self.val_fraction < 0.5
+        if use_val:
+            perm = rng.permutation(n_total)
+            n_val = max(1, int(round(n_total * self.val_fraction)))
+            val_idx, tr_idx = perm[:n_val], perm[n_val:]
+            X_tr_t = torch.from_numpy(np.ascontiguousarray(X_fit[tr_idx]))
+            X_val_t = torch.from_numpy(np.ascontiguousarray(X_fit[val_idx]))
+        else:
+            X_tr_t = torch.from_numpy(np.ascontiguousarray(X_fit))
+            X_val_t = None
+
+        model = self._build_network(input_dim, tuple(self.hidden_dims), self.latent_dim, self.dropout)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=self.lr, weight_decay=self.weight_decay)
+        criterion = nn.MSELoss()
+
+        train_losses: list[float] = []
+        val_losses: list[float] = []
+        best_metric = float("inf")
+        best_epoch = 1
+        best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        no_improve = 0
+        n_tr = X_tr_t.shape[0]
+        bs = max(1, min(self.batch_size, n_tr))
+
+        for epoch in range(1, self.epochs + 1):
+            model.train()
+            order = torch.from_numpy(rng.permutation(n_tr))
+            ep_loss_sum = 0.0
+            ep_count = 0
+            for start in range(0, n_tr, bs):
+                idx = order[start : start + bs]
+                xb = X_tr_t[idx]
+                optimizer.zero_grad(set_to_none=True)
+                recon = model(xb)
+                loss = criterion(recon, xb)
+                if not torch.isfinite(loss):
+                    raise FloatingPointError(f"Autoencoder loss không hữu hạn tại epoch {epoch}: {loss.item()}")
+                loss.backward()
+                nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+                optimizer.step()
+                ep_loss_sum += float(loss.item()) * xb.shape[0]
+                ep_count += xb.shape[0]
+
+            tr_loss = ep_loss_sum / max(1, ep_count)
+            train_losses.append(tr_loss)
+            if X_val_t is not None:
+                v_loss = self._mean_mse(model, X_val_t, torch)
+                val_losses.append(v_loss)
+                monitor = v_loss
+            else:
+                val_losses.append(tr_loss)
+                monitor = tr_loss
+
+            if not np.isfinite(monitor):
+                raise FloatingPointError(f"Autoencoder validation loss không hữu hạn tại epoch {epoch}: {monitor}")
+
+            if monitor < best_metric - 1e-7:
+                best_metric = monitor
+                best_epoch = epoch
+                best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                no_improve = 0
+            else:
+                no_improve += 1
+                if self.patience > 0 and no_improve >= self.patience:
+                    break
+
+        model.load_state_dict(best_state)
+        model.eval()
+        self.model_ = model
+        self.n_features_in_ = input_dim
+        self.input_dim_ = input_dim
+        self.n_train_samples_ = n_tr
+        self.train_losses_ = train_losses
+        self.val_losses_ = val_losses
+        self.best_epoch_ = best_epoch
+        return self
+
+    def score_samples(self, X) -> np.ndarray:
+        """Theo quy ước sklearn: càng cao càng bình thường, tức là trả về −MSE tái tạo."""
+        import torch
+
+        check_is_fitted(self, "model_")
+        X_arr = self._to_clean_array(X)
+        if len(X_arr) == 0:
+            return np.empty(0, dtype=float)
+        if X_arr.shape[1] != self.input_dim_:
+            raise ValueError(f"Số đặc trưng không khớp: kỳ vọng {self.input_dim_}, nhận được {X_arr.shape[1]}")
+
+        self.model_.eval()
+        chunks: list[np.ndarray] = []
+        with torch.no_grad():
+            for start in range(0, len(X_arr), self.score_batch_size):
+                xb = torch.from_numpy(np.ascontiguousarray(X_arr[start : start + self.score_batch_size]))
+                recon = self.model_(xb)
+                mse = ((recon - xb) ** 2).mean(dim=1).cpu().numpy()
+                chunks.append(-mse.astype(np.float64, copy=False))
+        return np.concatenate(chunks)
+
+
 def make_detector(name: str, seed: int = config.RANDOM_STATE) -> Pipeline:
-    """Trả về Pipeline CHƯA fit: build_preprocessor(kind="distance") + detector.  (B5)
+    """Trả về Pipeline CHƯA fit: build_preprocessor(kind="distance") + detector.  (B5, B14)
 
     - iforest: Isolation Forest (200 cây, max_samples=256).
     - ocsvm: Nystroem (RBF) + SGDOneClassSVM chạy tuyến tính trên hàng trăm nghìn flow.
     - lof: LocalOutlierFactor(novelty=True) qua wrapper lấy mẫu 10.000 flow Benign và chấm điểm theo lô.
     - kmeans: KMeansDetector (khoảng cách Euclid tới tâm cụm gần nhất).
+    - autoencoder (tuỳ chọn B14, cần torch): AutoencoderDetector học tái tạo Benign, chấm bằng MSE.
     """
-    if name not in MODEL_NAMES:
-        raise ValueError(f"detector phải là một trong {MODEL_NAMES}, nhận được {name!r}")
+    valid = (*MODEL_NAMES, *OPTIONAL_MODELS)
+    if name not in valid:
+        raise ValueError(f"detector phải là một trong {valid}, nhận được {name!r}")
 
     pre = preprocessing.build_preprocessor(kind="distance", seed=seed)
     if name == "iforest":
@@ -124,6 +335,8 @@ def make_detector(name: str, seed: int = config.RANDOM_STATE) -> Pipeline:
             batch_size=25_000,
             random_state=seed,
         )
+    elif name == "autoencoder":
+        det = AutoencoderDetector(random_state=seed)
     else:
         det = KMeansDetector(n_clusters=8, random_state=seed)
 
