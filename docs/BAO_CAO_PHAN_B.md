@@ -1,7 +1,7 @@
 # Tài liệu Hướng dẫn Viết Báo cáo Phần B (`BAO_CAO_PHAN_B`)
 
 > **Mục tiêu:** Tổng hợp toàn bộ nội dung **Thành viên B** (gồm **B1–B15** đã hoàn thành và phần đóng góp chung **C2, C4**) theo đúng khung chương của [Google Docs báo cáo](https://docs.google.com/document/d/1PWkizUIBAZn_pZc29BnB8rvbn9BH37Zu/edit) và [PhanCong.md](PhanCong.md), được **cắt gọn hợp lý (~10–12 trang)** để báo cáo súc tích, không lặp lại phần Thành viên A đã viết.
-> **Lưu ý số liệu:** Mọi con số dưới đây đều là **bản đồng bộ cuối cùng** dùng bộ phân loại mặc định **`none` (không xử lý mất cân bằng, sau A7)** — **không** lấy số từ bản `class_weight` cũ. Số B14 là bản chạy lại ngày 21/12 trên cùng máy với các kết quả khác; XGBoost của hệ lai lấy từ dự đoán đã lưu của `make classify`, nên `hybrid_iforest` trùng đúng số B7/B8.
+> **Lưu ý số liệu:** Mọi con số dưới đây đều là **bản đồng bộ cuối cùng** dùng bộ phân loại mặc định **`none` (không xử lý mất cân bằng, sau A7)** — **không** lấy số từ bản `class_weight` cũ. Số B14 là bản chạy lại ngày 21/12 trên cùng máy với các kết quả khác; XGBoost của hệ lai lấy từ dự đoán đã lưu của `make classify`, nên `hybrid_iforest` trùng đúng số B7/B8; Autoencoder train tới khi early stopping tự dừng.
 > **Cập nhật 21/12 · khớp khung báo cáo:** số mục, bảng và hình dưới đây theo đúng mục lục hiện có của file báo cáo. Khung đã có sẵn **Bảng 4.1, 4.3, 4.4, 5.2, 6.3** và **Hình 4.2, 5.1** cho phần của B. Chú thích bảng, hình trong báo cáo được **đánh số tay** (không có trường tự đánh số): chèn thêm bảng hoặc hình vào giữa một chương thì phải tự đánh lại số các bảng, hình phía sau và mọi chỗ nhắc tới chúng.
 
 ---
@@ -233,15 +233,15 @@
 
 | Kịch bản | `iforest` DR (PR-AUC / FPR) | `autoencoder` DR (PR-AUC / FPR) | Ghi chú (hệ lai = `xgb` + Tầng 1) |
 |---|---|---|---|
-| `unsw · S1` | `32,29%` (`0,425` / `1,00%`) | **`84,36%`** (`0,789` / `0,98%`) | AE hơn IF `+52,07` điểm % DR |
-| `unsw · S2` | `22,29%` (`0,483` / `0,99%`) | **`57,34%`** (`0,719` / `1,01%`) | Hệ lai: `hyb_ae 95,32%`, thấp hơn `hyb_if 95,60%` |
-| `unsw · S3-exploit-web` | `16,84%` (`0,671` / `0,99%`) | **`58,21%`** (`0,866` / `1,01%`) | Hệ lai: `xgb 44,33%` → `hyb_if 53,46%` → **`hyb_ae 76,26%`** |
-| `cic2018 · S2` | `16,94%` (`0,811` / `0,96%`) | **`40,90%`** (`0,868` / `0,91%`) | AE hơn IF `+23,95` điểm % DR |
-| `cic2018 · S3-dos` | `16,90%` (`0,934` / `0,96%`) | **`43,99%`** (`0,965` / `0,91%`) | Hệ lai: `xgb 31,66%` → `hyb_if 48,55%` → **`hyb_ae 72,81%`** |
-| `unsw · S4` / `cic2018 · S4` | `33,67%` (FPR `11,57%`) / `17,03%` (FPR `42,90%`) | FPR **`98,82%`** / **`95,82%`** | Quá nhạy với dịch chuyển → Conformal vỡ nặng hơn IF |
+| `unsw · S1` | `32,29%` (`0,425` / `1,00%`) | **`85,09%`** (`0,844` / `0,99%`) | AE hơn IF `+52,80` điểm % DR |
+| `unsw · S2` | `22,29%` (`0,483` / `0,99%`) | **`63,42%`** (`0,744` / `1,03%`) | Hệ lai: `hyb_ae 95,24%`, thấp hơn `hyb_if 95,60%` |
+| `unsw · S3-exploit-web` | `16,84%` (`0,671` / `0,99%`) | **`63,89%`** (`0,880` / `1,03%`) | Hệ lai: `xgb 44,33%` → `hyb_if 53,46%` → **`hyb_ae 80,80%`** |
+| `cic2018 · S2` | `16,94%` (`0,811` / `0,96%`) | **`50,74%`** (`0,846` / `1,06%`) | AE hơn IF `+33,80` điểm % DR |
+| `cic2018 · S3-dos` | `16,90%` (`0,934` / `0,96%`) | **`55,72%`** (`0,953` / `1,06%`) | Hệ lai: `xgb 31,66%` → `hyb_if 48,55%` → **`hyb_ae 85,58%`** |
+| `unsw · S4` / `cic2018 · S4` | `33,67%` (FPR `11,57%`) / `17,03%` (FPR `42,90%`) | FPR **`99,23%`** / **`99,17%`** | Quá nhạy với dịch chuyển → Conformal vỡ nặng hơn IF |
 
-- **Thông điệp chốt:** Trong cùng một mạng có thể hiệu chuẩn lại tại chỗ, **Autoencoder bắt được nhiều hơn hẳn** (`+23,95` đến `+52,07` điểm % DR ở S1/S2; hệ lai ở zero-day `unsw S3-exploit-web` `53,46% → 76,26%`, `cic2018 S3-dos` `48,55% → 72,81%`; `predict` nhanh hơn `3,0×–6,6×`, `fit` chậm hơn `7,2×–18,5×`). Tuy nhiên khi chưa kịp hiệu chuẩn lại trên mạng mới (`S4`), Autoencoder báo nhầm gần hết `Benign` (FPR `98,82%` / `95,82%`), nên `iforest` an toàn hơn.
-- **Hạn chế cần ghi:** Autoencoder chỉ train tối đa `20` epoch; epoch tốt nhất luôn là epoch 19 hoặc 20 nên early stopping (`patience = 4`) chưa lần nào kích hoạt, và ở CIC-2018 (S2) `val_mse` vẫn giảm `22%` trong 5 epoch cuối → mô hình chưa hội tụ, số của Autoencoder có thể còn tăng nếu train lâu hơn.
+- **Thông điệp chốt:** Trong cùng một mạng có thể hiệu chuẩn lại tại chỗ, **Autoencoder bắt được nhiều hơn hẳn** (`+33,80` đến `+52,80` điểm % DR ở S1/S2; hệ lai ở zero-day `unsw S3-exploit-web` `53,46% → 80,80%`, `cic2018 S3-dos` `48,55% → 85,58%`; `predict` nhanh hơn `3,1×–6,4×`, `fit` chậm hơn `16,0×–118,3×`). Tuy nhiên khi chưa kịp hiệu chuẩn lại trên mạng mới (`S4`), Autoencoder báo nhầm gần hết `Benign` (FPR `99,23%` / `99,17%`), nên `iforest` an toàn hơn.
+- **Cấu hình train cần ghi:** Autoencoder train tới khi early stopping (`patience = 4`) tự dừng, ở lần chạy này là epoch 38–141 (giới hạn 200), rồi khôi phục trọng số của epoch tốt nhất. Bản đầu chặn ở 20 epoch chưa hội tụ và cho DR thấp hơn (UNSW S2 `57,34%` → `63,42%`, CIC-2018 S2 `40,90%` → `50,74%`).
 
 ---
 
@@ -252,11 +252,11 @@
 | Mã | Câu hỏi (Bảng 1.1) | Câu trả lời ngắn có số liệu của B | Bằng chứng |
 |---|---|---|---|
 | **RQ1** | Hiệu năng của các mô hình giảm bao nhiêu khi chuyển từ đánh giá ngẫu nhiên (S1) sang các kịch bản sát thực tế (S2–S4)? | Giảm rất mạnh, chủ yếu ở S3 và S4: DR của XGBoost `97,79% → 94,40% → 71,71% → 6,64%` (UNSW) và `96,05% → 94,22% → 10,90% → 1,15%` (CIC-2018). Riêng S1 → S2 (khử trùng lặp; 69–89% flow trùng): UNSW giảm `0,10–0,16` macro-F1 (7 bộ có giám sát), `ocsvm` tụt `59,2` điểm % DR. Hệ lai giảm ít hơn (DR ở S4 `34,99%` / `17,53%`) nhưng FPR lên `19,81%` / `42,90%`. | Bảng 4.1, Hình 4.2 |
-| **RQ2** | Bộ phát hiện bất thường và hệ lai phát hiện được bao nhiêu tấn công chưa từng thấy (S3)? | Hệ lai *Phân loại trước* cứu mạnh zero-day dị biệt (`cic2018 S3-bruteforce`: `0,89% → 85,73%`; `S3-dos` `31,66% → 48,55%`; `unsw S3-exploit-web` `44,33% → 53,46%`) với FPR `1,1–1,4%`; thay Tầng 1 bằng `autoencoder` (B14) đẩy `S3-exploit-web` / `S3-dos` lên `76,26%` / `72,81%`. Bất lực với *Infilteration* giống `Benign` (`1,21%` với Isolation Forest, `2,67%` với Autoencoder, so với trần `66,5%`). | Bảng 4.3 |
-| **RQ3** | Vì sao mô hình sai: do lối tắt, do dịch chuyển phân phối giữa hai mạng hay do đặc điểm của từng họ tấn công? | Cả ba. Phần của B: (1) **dịch chuyển phân phối** — `Benign` của hai mạng phân biệt được với AUC `0,999999`, 24/39 cột `KS ≥ 0,50`, và `83,8%` / `65,4%` tổng `|SHAP|` của XGBoost (A9) nằm trên các cột này → S4 sụp, Conformal vỡ (`iforest` FPR `11,6%–42,9%`, Autoencoder `98,82%` / `95,82%`); (2) **đặc điểm từng họ** — *Infilteration* giống `Benign` (`71,07%` bị gán `benign` ở CIC S2), các họ chồng đặc trưng bị nhầm tên dù vẫn bị báo động (`exploit-web → dos` `87,31%` ở CIC, `dos → exploit-web` `45,72%` ở UNSW). Lối tắt (TTL, cổng đích): phần của A ở 5.2, 5.3. | Mục 5.1–5.5 |
+| **RQ2** | Bộ phát hiện bất thường và hệ lai phát hiện được bao nhiêu tấn công chưa từng thấy (S3)? | Hệ lai *Phân loại trước* cứu mạnh zero-day dị biệt (`cic2018 S3-bruteforce`: `0,89% → 85,73%`; `S3-dos` `31,66% → 48,55%`; `unsw S3-exploit-web` `44,33% → 53,46%`) với FPR `1,1–1,4%`; thay Tầng 1 bằng `autoencoder` (B14) đẩy `S3-exploit-web` / `S3-dos` lên `80,80%` / `85,58%`. Bất lực với *Infilteration* giống `Benign` (`1,21%` với Isolation Forest, `4,67%` với Autoencoder, so với trần `66,5%`). | Bảng 4.3 |
+| **RQ3** | Vì sao mô hình sai: do lối tắt, do dịch chuyển phân phối giữa hai mạng hay do đặc điểm của từng họ tấn công? | Cả ba. Phần của B: (1) **dịch chuyển phân phối** — `Benign` của hai mạng phân biệt được với AUC `0,999999`, 24/39 cột `KS ≥ 0,50`, và `83,8%` / `65,4%` tổng `|SHAP|` của XGBoost (A9) nằm trên các cột này → S4 sụp, Conformal vỡ (`iforest` FPR `11,6%–42,9%`, Autoencoder `99,23%` / `99,17%`); (2) **đặc điểm từng họ** — *Infilteration* giống `Benign` (`71,07%` bị gán `benign` ở CIC S2), các họ chồng đặc trưng bị nhầm tên dù vẫn bị báo động (`exploit-web → dos` `87,31%` ở CIC, `dos → exploit-web` `45,72%` ở UNSW). Lối tắt (TTL, cổng đích): phần của A ở 5.2, 5.3. | Mục 5.1–5.5 |
 | **RQ4** | Mô hình bền đến đâu trước tấn công lẩn tránh có ràng buộc, và phòng vệ giúp được bao nhiêu? | Phần của B: tấn công `stack` (sửa TTL ban đầu, cửa sổ TCP) né XGBoost ở `100%` (UNSW) và `91,7%` (CIC-2018) mẫu; Tầng 1 chỉ bắt lại `3,9%` / `11,6%` → Recall hệ lai `3,9%` / `18,9%`: hệ lai **không** thay được phòng vệ. Conformal giữ khít `FPR ≤ α` trong cùng mạng nhưng không chịu được dịch chuyển. Hiệu quả của các cách phòng vệ: phần của A (6.3). | Bảng 6.2, mục 6.3, 6.5 |
 
-**Hạn chế chính & hướng phát triển:** (1) dữ liệu phòng lab mô phỏng, thiếu payload và chuỗi thời gian nên khó bắt *Infilteration*; (2) tấn công đối kháng thực hiện trong không gian đặc trưng (chưa kiểm tra lại trên pcap sống); (3) Autoencoder (B14) mới train tối đa 20 epoch, chưa hội tụ; (4) hướng tiếp theo: hiệu chuẩn Conformal thích nghi trực tiếp tại mạng đích, học đặc trưng chuỗi phiên (sequence/GNN) và huấn luyện bất biến miền (*domain adaptation*).
+**Hạn chế chính & hướng phát triển:** (1) dữ liệu phòng lab mô phỏng, thiếu payload và chuỗi thời gian nên khó bắt *Infilteration*; (2) tấn công đối kháng thực hiện trong không gian đặc trưng (chưa kiểm tra lại trên pcap sống); (3) hướng tiếp theo: hiệu chuẩn Conformal thích nghi trực tiếp tại mạng đích, học đặc trưng chuỗi phiên (sequence/GNN) và huấn luyện bất biến miền (*domain adaptation*).
 
 ---
 

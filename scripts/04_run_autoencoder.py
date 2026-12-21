@@ -1,12 +1,12 @@
 """Bước 4 (B14, tuỳ chọn): so sánh Autoencoder (PyTorch) với Isolation Forest xuyên suốt S1 → S4.
 
-Chạy: python scripts/04_run_autoencoder.py [--dataset all] [--scenarios S1 S2 S3 S4] [--alpha 0.01] [--epochs 20]
+Chạy: python scripts/04_run_autoencoder.py [--dataset all] [--scenarios S1 S2 S3 S4] [--alpha 0.01] [--epochs 200]
       Qua make: make autoencoder
 
 Cần chạy trước: make classify (dự đoán xgb ở S2, S3-* cho phần hệ lai). Như hệ lai B7 (04_run_anomaly_hybrid.py),
 tầng 2 dùng dự đoán XGBoost đã lưu chứ không train lại, nên xgb_only và hybrid_iforest trùng số B7, B8 trên mọi máy;
 hybrid_iforest được so với dự đoán hệ lai đã lưu của B7 khi --alpha 0.01 (in số dòng khác nhau, phải bằng 0).
-Thời gian trên máy 4 luồng CPU: khoảng 6 phút cho hai bộ, RAM đỉnh khoảng 4 GB.
+Thời gian trên máy 4 luồng CPU: khoảng 16 phút cho hai bộ (early stopping dừng ở epoch 38–141), RAM đỉnh khoảng 4 GB.
 
 Quy ước cô lập:
 - Không sửa MODEL_NAMES, không ghi vào results/logs/experiments_A.csv, không ghi đè results/preds/.
@@ -36,6 +36,7 @@ from src.models import anomaly, classifiers, hybrid  # noqa: E402
 
 ALPHAS = (0.005, 0.01, 0.02, 0.05, 0.10)
 DETECTORS = ("iforest", "autoencoder")
+MAX_EPOCHS = 200              # đủ cao để early stopping tự dừng; với 20 epoch, epoch tốt nhất luôn là 19–20
 CLASSIFIER = "xgb"            # tầng 2 của hệ lai, như BEST_CLASSIFIER của 04_run_anomaly_hybrid.py (B7)
 B7_ALPHA = 0.01               # α của hệ lai đã lưu (ALPHA trong 04_run_anomaly_hybrid.py); chỉ so khi --alpha trùng
 
@@ -235,7 +236,8 @@ def main() -> None:
     parser.add_argument("--dataset", choices=[*config.DATASETS, "all"], default="all")
     parser.add_argument("--scenarios", nargs="+", default=None, help="ví dụ S1 S2 S3 S4 (mặc định: tất cả)")
     parser.add_argument("--alpha", type=float, default=0.01)
-    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--epochs", type=int, default=MAX_EPOCHS,
+                        help="giới hạn trên; early stopping (patience = 4) quyết định số epoch thật")
     args = parser.parse_args()
     datasets = list(config.DATASETS) if args.dataset == "all" else [args.dataset]
     run_all(datasets, args.scenarios, args.alpha, args.epochs)
