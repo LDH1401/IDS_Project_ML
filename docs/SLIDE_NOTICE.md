@@ -70,6 +70,7 @@
 
 ## B14 (Mở rộng / Phụ lục / Phản biện · Autoencoder PyTorch vs Isolation Forest)
 - **Con số ấn tượng nhất để nhấn mạnh trong Q&A hoặc slide phụ lục:**
-  - Trong cùng mạng (`FPR ≈ 1%`), Autoencoder **thắng áp đảo** Isolation Forest: **UNSW S1 `85,41%` vs `32,29%`**, **UNSW S2 `57,35%` vs `22,29%`**, **CIC S2 `39,99%` vs `16,94%`**; khi ghép hệ lai trên zero-day, `unsw S3-exploit-web` nhảy **`54,23% → 76,45%`**, `cic2018 S3-dos` nhảy **`49,56% → 72,75%`** (thậm chí `predict` nhanh hơn `3×–6,5×`!).
-  - **Nghịch lý đắt giá ở S4:** Học càng sát manifold `Benign` mạng nguồn thì sang mạng mới càng vỡ nặng — **FPR của Autoencoder nổ lên `98,93%` / `95,46%`** (tệ hơn hẳn `iforest` `11,57%` / `42,90%`).
+  - Trong cùng mạng (`FPR ≈ 1%`), Autoencoder **thắng áp đảo** Isolation Forest: **UNSW S1 `84,36%` vs `32,29%`**, **UNSW S2 `57,34%` vs `22,29%`**, **CIC S2 `40,90%` vs `16,94%`**; khi ghép hệ lai trên zero-day, `unsw S3-exploit-web` nhảy **`53,46% → 76,26%`**, `cic2018 S3-dos` nhảy **`48,55% → 72,81%`** (thậm chí `predict` nhanh hơn `3,0×–6,6×`!).
+  - **Nghịch lý đắt giá ở S4:** Học càng sát manifold `Benign` mạng nguồn thì sang mạng mới càng vỡ nặng — **FPR của Autoencoder nổ lên `98,82%` / `95,82%`** (tệ hơn hẳn `iforest` `11,57%` / `42,90%`).
+  - **Nếu bị hỏi về độ chắc của số:** Autoencoder mới train tối đa 20 epoch và chưa hội tụ (epoch tốt nhất luôn là 19 hoặc 20, early stopping chưa kích hoạt), nên DR trong cùng mạng có thể còn tăng nếu train lâu hơn.
 - **Hình nên dùng:** `results/figures/b14_ae-vs-iforest-s1-s4.png`, `b14_hybrid-s3-zeroday.png`, `b14_loss-and-conformal.png`.

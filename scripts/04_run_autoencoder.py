@@ -3,6 +3,11 @@
 Chạy: python scripts/04_run_autoencoder.py [--dataset all] [--scenarios S1 S2 S3 S4] [--alpha 0.01] [--epochs 20]
       Qua make: make autoencoder
 
+Cần chạy trước: make classify (dự đoán xgb ở S2, S3-* cho phần hệ lai). Như hệ lai B7 (04_run_anomaly_hybrid.py),
+tầng 2 dùng dự đoán XGBoost đã lưu chứ không train lại, nên xgb_only và hybrid_iforest trùng số B7, B8 trên mọi máy;
+hybrid_iforest được so với dự đoán hệ lai đã lưu của B7 khi --alpha 0.01 (in số dòng khác nhau, phải bằng 0).
+Thời gian trên máy 4 luồng CPU: khoảng 6 phút cho hai bộ, RAM đỉnh khoảng 4 GB.
+
 Quy ước cô lập:
 - Không sửa MODEL_NAMES, không ghi vào results/logs/experiments_A.csv, không ghi đè results/preds/.
 - Chỉ ghi nhật ký phần Autoencoder / hybrid-ae vào results/logs/experiments_B.csv với task="B14".
@@ -31,6 +36,14 @@ from src.models import anomaly, classifiers, hybrid  # noqa: E402
 
 ALPHAS = (0.005, 0.01, 0.02, 0.05, 0.10)
 DETECTORS = ("iforest", "autoencoder")
+CLASSIFIER = "xgb"            # tầng 2 của hệ lai, như BEST_CLASSIFIER của 04_run_anomaly_hybrid.py (B7)
+B7_ALPHA = 0.01               # α của hệ lai đã lưu (ALPHA trong 04_run_anomaly_hybrid.py); chỉ so khi --alpha trùng
+
+
+def _saved_pred(dataset: str, scenario: str, model: str, test: pd.DataFrame) -> np.ndarray:
+    """Nhãn dự đoán đã lưu (results/preds) của một mô hình, xếp theo đúng thứ tự dòng của test."""
+    saved = tracking.load_preds(dataset, scenario, model).set_index(config.ID_COL)
+    return saved.loc[test[config.ID_COL], "y_pred"].to_numpy(dtype=object)
 
 
 def select_scenarios(available: list[str], wanted: list[str] | None) -> list[str]:
@@ -55,6 +68,7 @@ def run_all(datasets: list[str], wanted_scenarios: list[str] | None, alpha: floa
             train, cal, test = parts["train"], parts["cal"], parts["test"]
             del parts
             benign_train = train[train[config.LABEL_BIN] == 0]
+            del train                   # chỉ cần Benign của train: XGBoost lấy từ dự đoán đã lưu
             cols = preprocessing.feature_columns(benign_train)
             y_bin = test[config.LABEL_BIN].to_numpy()
             y_fam = test[config.LABEL_FAMILY].astype(str).to_numpy()
@@ -156,15 +170,17 @@ def run_all(datasets: list[str], wanted_scenarios: list[str] | None, alpha: floa
                 del det, cal_scores, test_scores
                 gc.collect()
 
-            if sc == "S2" or sc.startswith("S3-"):
-                clf = classifiers.make_classifier("xgb", seed=config.RANDOM_STATE)
-                clf.fit(train[cols], train[config.LABEL_FAMILY])
-                xgb_pred, _ = classifiers.predict_with_score(clf, test[cols])
-                xgb_pred = np.asarray(xgb_pred, dtype=object)
-
+            with_hybrid = sc == "S2" or sc.startswith("S3-")
+            if with_hybrid and not tracking.pred_path(ds, sc, CLASSIFIER).exists():
+                print(f"  bỏ qua phần hệ lai: chưa có dự đoán {CLASSIFIER} của make classify", flush=True)
+                with_hybrid = False
+            if with_hybrid:
+                xgb_pred = _saved_pred(ds, sc, CLASSIFIER, test)
                 hyb_if = hybrid.combine(xgb_pred, pvals_by_det["iforest"], alpha)
                 hyb_ae = hybrid.combine(xgb_pred, pvals_by_det["autoencoder"], alpha)
-                del clf
+                if alpha == B7_ALPHA and tracking.pred_path(ds, sc, "hybrid").exists():
+                    n_diff = int((_saved_pred(ds, sc, "hybrid", test) != hyb_if).sum())
+                    print(f"  hybrid_iforest khác dự đoán hệ lai đã lưu (B7, α = 0,01) ở {n_diff} dòng", flush=True)
 
                 for arch, yhat in [
                     ("xgb_only", xgb_pred),
@@ -199,7 +215,7 @@ def run_all(datasets: list[str], wanted_scenarios: list[str] | None, alpha: floa
                     flush=True,
                 )
 
-            del train, cal, test, benign_train, pvals_by_det
+            del cal, test, benign_train, pvals_by_det
             gc.collect()
 
     pd.DataFrame(cmp_rows).to_csv(config.METRICS_DIR / "b14_ae-vs-iforest.csv", index=False)

@@ -105,10 +105,10 @@
 - **Hình chèn:** `results/figures/b14_ae-vs-iforest-s1-s4.png`, `results/figures/b14_alert-rate-by-family.png`, `results/figures/b14_hybrid-s3-zeroday.png`, `results/figures/b14_loss-and-conformal.png`.
 - **Bảng số liệu nguồn:** `results/metrics/b14_ae-vs-iforest.csv`, `b14_alert-rate-by-family.csv`, `b14_hybrid-ae-vs-iforest.csv`, `b14_conformal-sweep.csv`, `b14_loss-curves.csv`.
 - **Ý chính cần viết:**
-  - Xây dựng `AutoencoderDetector` (`64→32→16→32→64`, `LayerNorm`, `Dropout(0.1)`, `AdamW`, early stopping trên 10% nội bộ `Benign` train), chấm điểm bằng `MSE` tái tạo kết hợp Conformal p-value.
-  - **Trong cùng mạng (S1/S2):** Autoencoder vượt xa `iforest` về cả DR, PR-AUC và tốc độ suy luận: UNSW S1 **`85,41%` vs `32,29%`** (`PR-AUC 0,7872` vs `0,4253`), UNSW S2 **`57,35%` vs `22,29%`**, CIC-2018 S1 **`53,49%` vs `22,40%`**, CIC-2018 S2 **`39,99%` vs `16,94%`**; thời gian `predict` nhanh hơn `3×–6,5×` (đổi lại `fit` trên CPU chậm hơn `7×–16×`).
-  - **Hệ lai 2 tầng trên S3 Zero-day:** Thay `iforest` bằng `autoencoder` nâng mạnh DR ở `unsw S3-exploit-web` (**`54,23% → 76,45%`**, `+22,22` điểm %) và `cic2018 S3-dos` (**`49,56% → 72,75%`**, `+23,19` điểm %), giữ FPR gần như không đổi (`1,07%` / `1,19%`). Riêng `unsw S3-recon`, `iforest` đơn lẻ nhỉnh hơn (`59,26%` vs `42,27%`), còn `cic2018 S3-other` (*Infilteration*) vẫn là điểm mù của NetFlow (`1,21%` vs `2,48%`).
-  - **Đánh đổi S4:** Do bám sát manifold `Benign` mạng nguồn, Autoencoder làm Conformal vỡ nặng hơn hẳn `iforest` trên S4 (`FPR = 98,93%` UNSW→CIC và `95,46%` CIC→UNSW so với `11,57%` / `42,90%`).
+  - Xây dựng `AutoencoderDetector` (`64→32→16→32→64`, `LayerNorm`, `Dropout(0.1)`, `AdamW`, early stopping trên 10% nội bộ `Benign` train), chấm điểm bằng `MSE` tái tạo kết hợp Conformal p-value. Mô hình chưa hội tụ: tối đa 20 epoch, epoch tốt nhất luôn là 19 hoặc 20 nên early stopping chưa kích hoạt lần nào.
+  - **Trong cùng mạng (S1/S2):** Autoencoder vượt xa `iforest` về cả DR, PR-AUC và tốc độ suy luận: UNSW S1 **`84,36%` vs `32,29%`** (`PR-AUC 0,7889` vs `0,4253`), UNSW S2 **`57,34%` vs `22,29%`**, CIC-2018 S1 **`53,49%` vs `22,40%`**, CIC-2018 S2 **`40,90%` vs `16,94%`**; thời gian `predict` nhanh hơn `3,0×–6,6×` (đổi lại `fit` trên CPU chậm hơn `7,2×–18,5×`).
+  - **Hệ lai 2 tầng trên S3 Zero-day:** Thay `iforest` bằng `autoencoder` nâng mạnh DR ở `unsw S3-exploit-web` (**`53,46% → 76,26%`**, `+22,80` điểm %) và `cic2018 S3-dos` (**`48,55% → 72,81%`**, `+24,26` điểm %), FPR còn thấp hơn chút (`1,07%` / `1,14%` so với `1,09%` / `1,19%`). Riêng `unsw S3-recon`, `iforest` đơn lẻ nhỉnh hơn (`59,26%` vs `41,81%`), còn `cic2018 S3-other` (*Infilteration*) vẫn là điểm mù của NetFlow (`1,21%` vs `2,67%`).
+  - **Đánh đổi S4:** Do bám sát manifold `Benign` mạng nguồn, Autoencoder làm Conformal vỡ nặng hơn hẳn `iforest` trên S4 (`FPR = 98,82%` UNSW→CIC và `95,82%` CIC→UNSW so với `11,57%` / `42,90%`).
 
 ---
 
