@@ -70,6 +70,28 @@ make all        # chạy lại toàn bộ, từ bước 1 đến bước 6     (
 
 Bước 3 chạy được riêng một số kịch bản: `make classify SCENARIOS="S1 S2"` (A6), `make classify SCENARIOS="S3 S4"` (B8; `S3` là mọi `S3-<họ>`).
 
+## Chạy lại toàn bộ trên Google Colab (C6)
+
+Từ C6, CIC-2018 giữ toàn bộ 18,9 triệu flow thay vì mẫu 1 triệu. Riêng `make data` đã cần khoảng 17 GiB RAM, nên chạy trên Colab (bật High-RAM) thay vì laptop. Máy ít RAM vẫn tạo được mẫu như trước: `python scripts/01_prepare_data.py --dataset cic2018 --subsample 1000000`.
+
+1. Mở notebook [`colab/run_all_colab.ipynb`](colab/run_all_colab.ipynb) trên Colab: `https://colab.research.google.com/github/LDH1401/IDS_Project_ML/blob/<nhánh>/colab/run_all_colab.ipynb`, thay `<nhánh>` bằng tên nhánh có code cần chạy (ghi ở biến `BRANCH` trong ô 1).
+2. Runtime → Change runtime type: chọn CPU, bật High-RAM.
+3. Runtime → Run all, cho phép truy cập Google Drive.
+
+Notebook tự làm các việc sau:
+
+- Lấy code từ GitHub.
+- Cài đúng các phiên bản trong `requirements-lock.txt` vào một venv riêng.
+- Tải CSV gốc từ trang của ĐH Queensland và kiểm tra SHA-1.
+- Chạy `python scripts/run_all.py`: pytest, mọi bước của `make all` (tách theo bộ dữ liệu và kịch bản), rồi chạy lại 12 notebook.
+
+Dữ liệu đã xử lý, kết quả, log và notebook đã chạy lưu trên Drive, ở `MyDrive/IDS_Project_ML_C6/`. Bị ngắt giữa chừng thì Run all lại: các bước đã xong được bỏ qua. Cả lượt mất khoảng 15–18 giờ (ước tính). Khi xong, notebook đóng gói bảng, hình, log và notebook đã chạy vào `ket_qua_C6.zip`.
+
+`scripts/run_all.py` cũng chạy được trên máy khác đủ RAM:
+
+- `python scripts/run_all.py --list`: xem các bước và trạng thái.
+- `--only`, `--from`, `--until`, `--force`: chọn bước để chạy (xem đầu file).
+
 ## Quy ước đặt tên
 
 Trong mỗi phần của tên file chỉ dùng chữ, số và dấu gạch ngang. Dấu gạch dưới chỉ dùng để ngăn cách các phần.

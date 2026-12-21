@@ -1,4 +1,5 @@
 # Chạy lại toàn bộ dự án:  make all   (nhiệm vụ C6)
+# Cả notebook, chạy tiếp được khi bị ngắt: python scripts/run_all.py  (C6; trên Colab: colab/run_all_colab.ipynb)
 # Chạy từng bước:          make data | splits | classify | anomaly | attack | report
 # So sánh mất cân bằng:    make imbalance   (A7, kịch bản S2)
 # Tune bộ phân loại:       make tune        (A8, XGBoost ở S2)

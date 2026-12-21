@@ -193,7 +193,7 @@
   - [ ] Code: review mỗi tuần trước khi merge vào `main`
   - [ ] Báo cáo: review chéo ở tuần 6
 - [ ] **C6 · Chạy lại toàn bộ từ dữ liệu thô** · tuần 6 · 🔴
-  - [ ] Môi trường sạch, làm đúng theo README, chạy `make all`
+  - [ ] Môi trường sạch, làm đúng theo README, chạy `make all` · 21/12: CIC-2018 chuyển sang giữ toàn bộ 18,9 triệu flow (`make data` cần khoảng 17 GiB RAM); thêm `scripts/run_all.py` (chạy pytest, mọi bước, 12 notebook; chạy tiếp được khi bị ngắt) và notebook `colab/run_all_colab.ipynb` để chạy trên Colab High-RAM; chờ chạy
   - [ ] Kết quả khớp với kết quả trong báo cáo
 - [ ] **C7 · Slide và tập bảo vệ** · tuần 6 · 🔴
   - [ ] 4 slide chung (mục 6)

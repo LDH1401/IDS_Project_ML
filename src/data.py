@@ -38,7 +38,8 @@ def scan_raw(dataset: str) -> pl.LazyFrame:
     - Cột IP và Attack đọc dạng chuỗi; mọi cột còn lại đọc dạng Float64.
       Không dùng Int32/Float32: nhiều trường NetFlow là số nguyên không dấu 32 bit (tới 4.294.967.295,
       vượt Int32), còn Float32 làm sai các số nguyên lớn, khiến việc đếm bản trùng lặp sai theo.
-      RAM không đáng lo vì chỉ collect() sau khi đã lấy mẫu.
+      Khi lấy mẫu (subsample_stratified) chỉ phần được chọn mới nạp vào RAM. Từ C6 CIC-2018 giữ toàn bộ:
+      scripts/01_prepare_data.py nạp cả file, cần máy nhiều RAM (Colab High-RAM, xem README).
     - Kiểm tra đúng bản NetFlow v2: báo lỗi nếu thiếu cột Label hoặc Attack; cảnh báo nếu số cột khác 45.
     """
     path = config.raw_path(dataset)
@@ -212,14 +213,21 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     df = df.drop(columns=[c for c in drop_cols if c in df.columns])
 
     label_cols = [c for c in (RAW_LABEL_COL, config.ATTACK_COL) if c in df.columns]
-    df = df.loc[df[label_cols].notna().all(axis=1)].reset_index(drop=True)
+    has_label = df[label_cols].notna().all(axis=1)
+    if not has_label.all():             # đủ nhãn thì không lọc: lọc chép lại cả bảng (~7 GB với CIC-2018 đầy đủ)
+        df = df.loc[has_label]
+    df = df.reset_index(drop=True)
 
+    # Từng cột một thay vì cả khối cột số: cùng kết quả, nhưng không tạo thêm vài bản sao của cả bảng (C6).
     not_features = {config.ID_COL, RAW_LABEL_COL, config.ATTACK_COL, config.LABEL_BIN, config.LABEL_FAMILY}
     num_cols = [c for c in df.select_dtypes("number").columns if c not in not_features]
-    num = df[num_cols]
-    inf_by_col = np.isinf(num).sum()
-    nan_by_col = num.isna().sum()
-    df[num_cols] = num.replace([np.inf, -np.inf], np.nan).fillna(0)
+    inf_by_col, nan_by_col = {}, {}
+    for c in num_cols:
+        col = df[c]
+        inf_by_col[c] = int(np.isinf(col).sum())
+        nan_by_col[c] = int(col.isna().sum())
+        if inf_by_col[c] or nan_by_col[c]:
+            df[c] = col.replace([np.inf, -np.inf], np.nan).fillna(0)
     if RAW_LABEL_COL in df.columns and pd.api.types.is_numeric_dtype(df[RAW_LABEL_COL]):
         df[RAW_LABEL_COL] = df[RAW_LABEL_COL].astype("int8")
 
@@ -227,10 +235,10 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         "n_rows_raw": n_raw,
         "n_rows": len(df),
         "n_dropped_no_label": n_raw - len(df),
-        "n_inf": int(inf_by_col.sum()),
-        "n_nan": int(nan_by_col.sum()),
-        "inf_by_col": {c: int(v) for c, v in inf_by_col.items() if v},
-        "nan_by_col": {c: int(v) for c, v in nan_by_col.items() if v},
+        "n_inf": sum(inf_by_col.values()),
+        "n_nan": sum(nan_by_col.values()),
+        "inf_by_col": {c: v for c, v in inf_by_col.items() if v},
+        "nan_by_col": {c: v for c, v in nan_by_col.items() if v},
         "duplicate_ratio": duplicate_ratio(df),
     }
     return df, stats

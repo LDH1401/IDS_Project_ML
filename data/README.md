@@ -38,11 +38,14 @@ Kích thước và cách lấy mẫu (`N_SUBSAMPLE` trong `scripts/01_prepare_da
 | Bộ | File gốc | Đã xử lý | Tỉ lệ trùng lặp |
 |---|---|---|---|
 | UNSW | 2.390.275 flow | giữ toàn bộ, 70 MB | 69,38% |
-| CIC-2018 | 18.893.708 flow | lấy mẫu 1.000.000 flow, 37 MB | 89,23% trên file gốc; 77,44% trên mẫu |
+| CIC-2018 | 18.893.708 flow | giữ toàn bộ (từ C6) | 89,23% (2.035.760 flow phân biệt) |
 
-- CIC-2018 không nạp nổi vào RAM nên được lấy mẫu phân tầng theo cột `Attack` (`data.subsample_stratified`, seed 42). Loại tấn công nào có không quá 10.000 flow thì giữ hết. Loại lớn hơn được ít nhất 10.000 flow; phần ngân sách còn lại chia cho các loại lớn theo đúng tỉ lệ của chúng.
-- Kết quả: Benign chiếm 83,4% mẫu (88,0% trong file gốc). `make data` in bảng số flow của từng loại trước và sau khi lấy mẫu.
-- Mẫu có ít bản trùng hơn file gốc: Benign chỉ được bốc 5%, nên hiếm khi hai bản sao của cùng một flow Benign cùng được chọn. Khi so sánh S1 với S2 (B6), dùng tỉ lệ trên mẫu.
+- Từ C6, CIC-2018 cũng giữ toàn bộ. `make data` nạp cả file: RAM đỉnh khoảng 17 GiB, ước tính bằng cách đo 2,6 GiB trên 3 triệu dòng đầu rồi nhân theo số dòng. Vì vậy chạy trên Colab High-RAM (README, mục chạy lại toàn bộ trên Google Colab).
+- Máy ít RAM vẫn tạo được mẫu như trước C6: `python scripts/01_prepare_data.py --dataset cic2018 --subsample 1000000`.
+  - Lấy mẫu phân tầng theo cột `Attack` (`data.subsample_stratified`, seed 42). Loại tấn công nào có không quá 10.000 flow thì giữ hết. Loại lớn hơn được ít nhất 10.000 flow; phần ngân sách còn lại chia cho các loại lớn theo đúng tỉ lệ của chúng.
+  - Với 1 triệu flow, Benign chiếm 83,4% mẫu (88,0% trong file gốc), tỉ lệ trùng lặp trên mẫu là 77,44%.
+  - Mẫu có ít bản trùng hơn file gốc: Benign chỉ được bốc 5%, nên hiếm khi hai bản sao của cùng một flow Benign cùng được chọn.
+  - `make data` in bảng số flow của từng loại trước và sau khi lấy mẫu. Khi giữ toàn bộ, `make data` in số flow của từng loại.
 
 Cách làm sạch (`data.clean`, dùng chung cho cả hai bộ):
 
@@ -54,6 +57,8 @@ Cách làm sạch (`data.clean`, dùng chung cho cả hai bộ):
 - `make data` in ra số giá trị ±inf, NaN theo từng cột và tỉ lệ trùng lặp: chép các số này vào báo cáo (Bảng 2.2).
 
 ## 3. File chia → `data/splits/{bộ}_{kịch bản}.parquet`
+
+> Mọi số của CIC-2018 trong mục này (tỉ lệ trùng lặp, bảng số dòng, bảng họ S3, các tỉ lệ kiểm tra) là của mẫu 1 triệu flow trước C6; cập nhật sau khi chạy lại với toàn bộ dữ liệu.
 
 Tạo bằng `make splits`. Hai cột: `row_id` và `split` ∈ {`train`, `cal`, `test`, `drop`}.
 
