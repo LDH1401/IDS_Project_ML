@@ -19,25 +19,37 @@ from src import config, preprocessing
 
 MODEL_NAMES = ("iforest", "ocsvm", "lof", "kmeans")
 OPTIONAL_MODELS = ("autoencoder",)  # B14, cần thư viện torch; make anomaly không chạy (xem make autoencoder)
+# One-Class SVM: Nystroem biến mỗi dòng thành 300 số thực 8 byte; đo được lúc fit cần thêm khoảng 3,2 lần chừng đó (C6).
+# Với 9,3 triệu flow Benign ở S1 của CIC-2018 đầy đủ là khoảng 70 GB, quá RAM của Colab High-RAM. Giới hạn 2 triệu dòng
+# cần khoảng 15 GB và lớn hơn tập train Benign của mọi kịch bản khác (UNSW lớn nhất 1.285.324 dòng ở S1), nên các kịch
+# bản đó vẫn fit trên toàn bộ và ra đúng điểm như trước.
+OCSVM_MAX_TRAIN_ROWS = 2_000_000
+OCSVM_SCORE_BATCH = 200_000
 
 
 class _SubsampleScoreWrapper(BaseEstimator):
-    """Bọc estimator tốn O(n^2) khi fit (như LOF) để lấy mẫu xác định và chấm điểm theo lô."""
+    """Bọc estimator tốn thời gian hoặc bộ nhớ khi fit trên nhiều dòng (LOF, One-Class SVM): fit trên một mẫu
+    xác định không quá max_samples dòng, chấm điểm theo lô batch_size dòng.
+
+    dtype: kiểu số chuyển X sang trước khi fit và chấm; None là giữ nguyên (One-Class SVM giữ float64 như trước C6).
+    """
 
     def __init__(
         self,
         estimator,
         max_samples: int = 10_000,
         batch_size: int = 25_000,
+        dtype: str | None = "float32",
         random_state: int = config.RANDOM_STATE,
     ):
         self.estimator = estimator
         self.max_samples = max_samples
         self.batch_size = batch_size
+        self.dtype = dtype
         self.random_state = random_state
 
     def fit(self, X, y=None):
-        X_arr = np.asarray(X, dtype=np.float32)
+        X_arr = np.asarray(X, dtype=self.dtype)
         if len(X_arr) == 0:
             raise ValueError("Không thể fit bộ phát hiện bất thường trên tập rỗng")
         if len(X_arr) > self.max_samples:
@@ -56,7 +68,7 @@ class _SubsampleScoreWrapper(BaseEstimator):
 
     def score_samples(self, X) -> np.ndarray:
         check_is_fitted(self, "estimator_")
-        X_arr = np.asarray(X, dtype=np.float32)
+        X_arr = np.asarray(X, dtype=self.dtype)
         if len(X_arr) == 0:
             return np.empty(0, dtype=float)
         scorer = (
@@ -311,7 +323,8 @@ def make_detector(name: str, seed: int = config.RANDOM_STATE) -> Pipeline:
     """Trả về Pipeline CHƯA fit: build_preprocessor(kind="distance") + detector.  (B5, B14)
 
     - iforest: Isolation Forest (200 cây, max_samples=256).
-    - ocsvm: Nystroem (RBF) + SGDOneClassSVM chạy tuyến tính trên hàng trăm nghìn flow.
+    - ocsvm: Nystroem (RBF) + SGDOneClassSVM chạy tuyến tính trên hàng trăm nghìn flow; qua wrapper fit trên
+      không quá OCSVM_MAX_TRAIN_ROWS flow Benign và chấm điểm theo lô (C6).
     - lof: LocalOutlierFactor(novelty=True) qua wrapper lấy mẫu 10.000 flow Benign và chấm điểm theo lô.
     - kmeans: KMeansDetector (khoảng cách Euclid tới tâm cụm gần nhất).
     - autoencoder (tuỳ chọn B14, cần torch): AutoencoderDetector học tái tạo Benign, chấm bằng MSE.
@@ -324,10 +337,16 @@ def make_detector(name: str, seed: int = config.RANDOM_STATE) -> Pipeline:
     if name == "iforest":
         det = IsolationForest(n_estimators=200, max_samples=256, random_state=seed, n_jobs=-1)
     elif name == "ocsvm":
-        det = Pipeline([
-            ("nystroem", Nystroem(kernel="rbf", n_components=300, random_state=seed)),
-            ("sgd_ocsvm", SGDOneClassSVM(nu=0.05, random_state=seed)),
-        ])
+        det = _SubsampleScoreWrapper(
+            Pipeline([
+                ("nystroem", Nystroem(kernel="rbf", n_components=300, random_state=seed)),
+                ("sgd_ocsvm", SGDOneClassSVM(nu=0.05, random_state=seed)),
+            ]),
+            max_samples=OCSVM_MAX_TRAIN_ROWS,
+            batch_size=OCSVM_SCORE_BATCH,
+            dtype=None,
+            random_state=seed,
+        )
     elif name == "lof":
         det = _SubsampleScoreWrapper(
             LocalOutlierFactor(n_neighbors=20, novelty=True, algorithm="brute", metric="euclidean", n_jobs=-1),

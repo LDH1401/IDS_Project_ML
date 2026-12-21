@@ -56,6 +56,48 @@ def test_make_detector_ten_la_bao_loi():
         anomaly.make_detector("unknown_detector")
 
 
+def _ocsvm_benign():
+    df = make_flows(700, seed=1, n_duplicates=0)
+    cols = preprocessing.feature_columns(df)
+    benign = df[df[config.LABEL_BIN] == 0][cols].reset_index(drop=True)
+    return benign.iloc[:350], benign.iloc[350:]
+
+
+def test_ocsvm_it_dong_cho_dung_diem_nhu_truoc_c6():
+    """Không quá OCSVM_MAX_TRAIN_ROWS dòng: fit trên mọi dòng như pipeline trước C6; chấm theo lô chỉ lệch ở mức làm tròn.
+
+    Lô rất nhỏ (ở đây 7 dòng) có thể lệch ở chữ số cuối vì BLAS dùng nhánh tính khác; lô thật (200.000 dòng) cho
+    điểm giống hệt bản cũ trên dữ liệu thật (C6, so cả 11 kịch bản UNSW S2–S4 và mẫu CIC-2018).
+    """
+    from sklearn.kernel_approximation import Nystroem
+    from sklearn.linear_model import SGDOneClassSVM
+    from sklearn.pipeline import Pipeline
+
+    X_train, X_test = _ocsvm_benign()
+    old = Pipeline([
+        ("preprocess", preprocessing.build_preprocessor(kind="distance", seed=config.RANDOM_STATE)),
+        ("detector", Pipeline([
+            ("nystroem", Nystroem(kernel="rbf", n_components=300, random_state=config.RANDOM_STATE)),
+            ("sgd_ocsvm", SGDOneClassSVM(nu=0.05, random_state=config.RANDOM_STATE)),
+        ])),
+    ]).fit(X_train)
+    new = anomaly.make_detector("ocsvm", seed=config.RANDOM_STATE)
+    new[-1].set_params(batch_size=7)            # nhiều lô, lô cuối lẻ
+    new.fit(X_train)
+    np.testing.assert_allclose(anomaly.anomaly_score(new, X_test), anomaly.anomaly_score(old, X_test), rtol=1e-12, atol=1e-12)
+
+
+def test_ocsvm_nhieu_dong_thi_fit_tren_mau():
+    X_train, X_test = _ocsvm_benign()
+    det = anomaly.make_detector("ocsvm", seed=config.RANDOM_STATE)
+    det[-1].set_params(max_samples=120)
+    with pytest.warns(UserWarning, match="n_components"):    # ít dòng hơn 300: Nystroem lấy mọi dòng fit làm tâm
+        det.fit(X_train)
+    assert det[-1].estimator_["nystroem"].components_.shape[0] == 120
+    scores = anomaly.anomaly_score(det, X_test)
+    assert scores.shape == (len(X_test),) and np.isfinite(scores).all()
+
+
 def test_conformal_pvalues_va_alert():
     cal = np.array([1.0, 2.0, 2.0, 5.0])       # n = 4
     test = np.array([0.5, 2.0, 3.0, 6.0])

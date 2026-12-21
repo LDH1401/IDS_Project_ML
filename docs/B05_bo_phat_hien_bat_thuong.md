@@ -20,6 +20,7 @@ Cả 4 thuật toán đều chạy sau bước tiền xử lý `build_preprocess
 2. **One-Class SVM (`ocsvm` = `Nystroem` + `SGDOneClassSVM`):**
    - *Trực giác:* Đưa dữ liệu `Benign` vào không gian đặc trưng phi tuyến (kernel RBF) rồi vẽ một siêu mặt bao bọc vùng `Benign` tách khỏi gốc toạ độ.
    - *Vì sao dùng `Nystroem + SGDOneClassSVM`?* `OneClassSVM` cổ điển tốn bộ nhớ/thời gian $O(n^2\text{–}n^3)$ nên sẽ treo khi train trên 400.000 flow. Kết hợp xấp xỉ kernel `Nystroem(n_components=300)` + `SGDOneClassSVM(nu=0.05)` giảm chi phí xuống tuyến tính $O(n)$ nhưng vẫn giữ biên cong phi tuyến.
+   - *Giới hạn số dòng (C6):* `Nystroem` biến mỗi flow thành 300 số thực, nên bộ nhớ tăng theo số dòng train. Vì vậy chỉ fit trên tối đa 2.000.000 flow Benign (`OCSVM_MAX_TRAIN_ROWS`, lấy mẫu xác định với seed 42) và chấm điểm theo lô 200.000 flow. Chỉ S1 của CIC-2018 đầy đủ (khoảng 9,3 triệu flow Benign) vượt giới hạn này; mọi kịch bản khác vẫn fit trên toàn bộ và ra đúng điểm như trước.
 3. **Local Outlier Factor (`lof`, `novelty=True`):**
    - *Trực giác:* So sánh **mật độ cục bộ** quanh điểm $x$ với mật độ của 20 láng giềng gần nhất. Nếu $x$ nằm ở vùng thưa hơn hẳn hàng xóm xung quanh thì là bất thường.
    - *Lưu ý kỹ thuật:* Bắt buộc đặt `novelty=True` để chấm điểm cho tập `cal`/`test` mới; dùng `_SubsampleScoreWrapper(max_samples=10_000)` để tránh tìm láng giềng quá chậm trên tập lớn.
