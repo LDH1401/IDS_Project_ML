@@ -30,4 +30,4 @@ jupyterlab>=4.0
 
 # Tuỳ chọn: bỏ dấu # khi cần
 # adversarial-robustness-toolbox    # HopSkipJump (A12)
-# torch                             # Autoencoder (B14); đã được cài kèm tabpfn
+torch>=2.2                          # Autoencoder (B14); cài kèm tabpfn, máy không có GPU cài bản CPU

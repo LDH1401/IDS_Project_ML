@@ -75,5 +75,12 @@
 - **Câu hỏi phản biện:** *Tại sao trên `b11_conformal-s1-s2.csv`, ở một vài điểm nhỏ (ví dụ `unsw S2 lof α=0,01`), `actual_fpr = 0,0105` hơi nhỉnh hơn `0,01` một chút (0,05%)?*
   - **Trả lời:** Bảo đảm Conformal là bảo đảm theo **kỳ vọng (expected coverage)** trên các lần lấy mẫu ngẫu nhiên `cal`/`test` hữu hạn (ở đây $n_{\text{cal}} \approx 96\text{k}$ hoặc $23\text{k}$), nên từng tập test đơn lẻ có dao động lấy mẫu rất nhỏ cỡ $\pm 0,05\%$ là hoàn toàn đúng lý thuyết (khác hẳn sự sụp đổ hàng chục lần ở S4!).
 - **Tóm tắt phạm vi đã làm vs còn chờ Thành viên A:**
-  - Đã hoàn thành 100% phần độc lập của B: **B5, B6, B7, B8, B9, B10, B11, B13**.
-  - Còn chờ A để làm tiếp sau: **B12** (cần flow đối kháng từ A12), đối chiếu **A9 SHAP** ở cuối `B04` (nếu cần), và cùng ghép **B15/B16** (tổng kết & slide/báo cáo).
+  - Đã hoàn thành 100% phần độc lập của B: **B5, B6, B7, B8, B9, B10, B11, B13** (và **B12, B15** đã được ghép xong trên `main`).
+
+## 9. Autoencoder (PyTorch) vs Isolation Forest (B14 — mở rộng R4)
+- **Vì sao Autoencoder mạnh hơn hẳn `Isolation Forest` ở S1, S2 và `S3-exploit-web`/`S3-dos`?**
+  - `Isolation Forest` cắt ngẫu nhiên từng trục một (axis-aligned splits) nên khó nắm bắt các ràng buộc phi tuyến đa biến giữa 39 đặc trưng NetFlow. Ngược lại, **Autoencoder** nén toàn bộ đầu vào qua nút cổ chai 16 chiều (`64 → 32 → 16 → 32 → 64`), học được *đường cong (manifold)* của traffic `Benign` — nên bất kỳ tấn công nào phá vỡ mối liên hệ giữa byte/gói/cờ TCP/thời lượng đều có lỗi tái tạo MSE vọt lên ngay (`unsw S2`: `22,3% → 57,4%`; `hybrid_ae` `unsw S3-exploit-web`: `54,2% → 76,5%`).
+- **Vì sao trên biểu đồ `b14_loss-and-conformal.png`, đường `val_mse` lại THẤP HƠN `train_mse`?**
+  - Không phải lỗi rò rỉ dữ liệu! Khi tính `train_mse` ở chế độ `model.train()`, lớp **`Dropout(0.1)`** ngẫu nhiên tắt 10% nơ-ron ở tầng ẩn đầu nên việc tái tạo khó hơn. Khi tính `val_mse` ở chế độ `model.eval()`, toàn bộ nơ-ron đều hoạt động nên MSE thấp hơn một cách lành mạnh.
+- **Câu hỏi phản biện:** *Autoencoder thắng tới +35% DR ở S2, sao không thay hẳn `Isolation Forest` làm Tầng 1 mặc định?*
+  - **Trả lời:** Hai lý do thực tế rất rõ: (1) Ở **S4 cross-dataset**, vì học bám quá sát manifold `Benign` mạng nguồn, Autoencoder nổ **`FPR = 98,93%` / `95,46%`** (gần như báo nhầm 100% traffic bình thường mạng mới!), trong khi `iforest` chỉ `11,57%` / `42,90%`; (2) `Isolation Forest` không cần cài PyTorch và train rất nhanh (`0,7–2,4s` vs `10–53s` trên CPU). Do đó, **`iforest` là lựa chọn an toàn cho baseline tổng quát**, còn **Autoencoder là lựa chọn nâng cấp xuất sắc khi có dữ liệu `Benign` ngay tại mạng đích để re-train & re-calibrate Conformal**.
