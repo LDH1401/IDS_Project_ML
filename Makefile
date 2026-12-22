@@ -6,8 +6,8 @@
 # Giá trị SHAP:            make shap        (A9, XGBoost ở S1, S4)
 # Loại bỏ shortcut:        make ablation    (A10, XGBoost ở S1, S2, S4)
 # Case study bỏ sót:       make cases       (A11, XGBoost ở S2)
-# TabPFN so với XGBoost:   make tabpfn      (A14, S2, train ≤ 10 nghìn flow; không có GPU: khoảng 2 giờ)
-# Autoencoder (B14):       make autoencoder (B14, S1–S4 so với Isolation Forest; tuỳ chọn)
+# TabPFN so với XGBoost:   make tabpfn      (A14, S2, tập train nhỏ; có GPU thì tự chạy cấu hình đầy đủ hơn)
+# Autoencoder (B14):       make autoencoder (B14, S1–S4 so với Isolation Forest; có GPU thì thử 8 ứng viên)
 # Chỉ một số kịch bản:     make classify SCENARIOS="S1 S2"   (S3 = mọi S3-<họ>)
 # Kiểm tra tự động:        make test
 # Dùng Python khác:        make all PYTHON=.venv/bin/python

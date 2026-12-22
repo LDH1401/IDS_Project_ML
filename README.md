@@ -90,7 +90,31 @@ Dữ liệu đã xử lý, kết quả, log và notebook đã chạy lưu trên 
 `scripts/run_all.py` cũng chạy được trên máy khác đủ RAM:
 
 - `python scripts/run_all.py --list`: xem các bước và trạng thái.
-- `--only`, `--from`, `--until`, `--force`: chọn bước để chạy (xem đầu file).
+- `--only`, `--from`, `--until`, `--force`, `--rerun`: chọn bước để chạy (xem đầu file).
+
+## Chạy lại TabPFN và Autoencoder trên GPU của Colab (A14, B14)
+
+`scripts/03_run_tabpfn.py` và `scripts/04_run_autoencoder.py` tự chọn cấu hình theo máy:
+
+- Không có GPU (profile `cpu`): chạy như lượt C6.
+- Có GPU (profile `gpu`):
+  - TabPFN chấm trên cả tập test S2, với 4 lượt ensemble và 3 tập con mỗi cỡ. Có thêm cỡ 50.000 dòng; bước kiểm tra chạy 8 lượt ensemble ở cỡ này.
+  - Autoencoder train trên tối đa 2 triệu flow Benign, rồi chọn một trong 8 ứng viên (4 cấu hình × 2 kiểu điểm) chỉ bằng dữ liệu train.
+
+Đầu mỗi script ghi chi tiết; `--device cpu` ép chạy như lượt C6.
+
+Notebook [`colab/gpu_tabpfn_autoencoder_colab.ipynb`](colab/gpu_tabpfn_autoencoder_colab.ipynb) chạy lại riêng các bước `autoencoder`, `tabpfn-unsw`, `tabpfn-cic2018`, `nb-A05`, `nb-B06` trên runtime GPU:
+
+- Nó dùng lại dữ liệu và dự đoán của lượt C6 trên Drive (`MyDrive/IDS_Project_ML_C6/`).
+- Nó cài torch bản CUDA thay cho bản CPU.
+- Kết quả được đóng gói vào `ket_qua_GPU.zip`.
+
+Cách mở giống notebook C6 (thay tên file trong đường dẫn). Chọn runtime GPU A100 hoặc L4 (T4 quá chậm cho lượt này) và bật High-RAM; ước lượng khoảng 2 giờ trên A100, 3–4 giờ trên L4.
+
+Bị ngắt thì Run all lại:
+
+- Nhờ `run_all.py --rerun gpu-1`, các bước đã xong trong lượt này được bỏ qua.
+- Bước TabPFN đang dở thì chạy tiếp từ lần train cuối đã ghi.
 
 ## Quy ước đặt tên
 

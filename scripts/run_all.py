@@ -4,6 +4,7 @@ Chạy: python scripts/run_all.py                          # mọi bước chưa
       python scripts/run_all.py --list                   # các bước: xong chưa, mất bao lâu, RAM đỉnh
       python scripts/run_all.py --only "classify-*"      # chỉ một số bước (tên, hoặc mẫu có dấu *)
       python scripts/run_all.py --only tune-unsw --force # chạy lại một bước dù đã xong
+      python scripts/run_all.py --only autoencoder "tabpfn-*" --rerun gpu-1   # chạy lại một lần, bị ngắt thì làm tiếp
       python scripts/run_all.py --dry-run                # chỉ in lệnh, không chạy
 Trên Google Colab: chạy qua notebook colab/run_all_colab.ipynb (README, mục chạy lại toàn bộ trên Google Colab).
 
@@ -13,6 +14,9 @@ Trên Google Colab: chạy qua notebook colab/run_all_colab.ipynb (README, mục
   ghi trong file .done; chỉ sửa ô chữ thì không tính). Bị ngắt giữa chừng (Colab mất kết nối, hết phiên): chạy
   lại đúng lệnh cũ, bước đang dở chạy lại từ đầu. Chạy lại một bước bằng --force thì các bước sau dùng kết quả
   của nó không tự chạy lại: thêm --from <bước> --force nếu cần.
+- --rerun NHÃN: chạy lại các bước được chọn dù đã xong, nhưng mỗi nhãn chỉ một lần: file .done ghi nhãn của lượt
+  chạy, bước đã xong trong lượt cùng nhãn thì bỏ qua. Bị ngắt thì chạy lại đúng lệnh cũ để làm tiếp (--force thì
+  lần nào cũng chạy lại mọi bước được chọn). Notebook Colab chạy lại TabPFN, Autoencoder trên GPU dùng cách này.
 - Bước nào lỗi thì dừng ngay và in đường dẫn log; sửa xong chạy lại lệnh cũ.
 - Mỗi lúc chỉ một lượt chạy (file results/run_all/LOCK), để hai lượt không cùng ghi một file.
 - Thứ tự như make all, trừ hai chỗ. Bộ phát hiện bất thường (anomaly) chạy trước Autoencoder, vì
@@ -74,7 +78,8 @@ def build_steps() -> list[Step]:
     steps += per_dataset("imbalance", "03_run_classifiers.py", "--scenarios", "S2", "--imbalance", *IMBALANCE)
     steps += per_dataset("tune", "03_tune_classifier.py")
     steps += per_dataset("anomaly", "04_run_anomaly_hybrid.py")
-    steps.append(Step("autoencoder", ("scripts/04_run_autoencoder.py",)))   # cả hai bộ một lần: script ghi lại cả bảng b14_*
+    # Autoencoder: cả hai bộ một lần, vì script ghi lại cả bảng b14_*
+    steps.append(Step("autoencoder", ("scripts/04_run_autoencoder.py",)))
     steps += per_dataset("tabpfn", "03_run_tabpfn.py")
     steps += per_dataset("shap", "03_explain_shap.py")
     steps += per_dataset("ablation", "03_shortcut_ablation.py")
@@ -163,8 +168,19 @@ def code_changed(step: Step) -> bool:
     return notebook_code(then.stdout) != notebook_code((ROOT / step.args[0]).read_text(encoding="utf-8"))
 
 
-def is_done(step: Step) -> bool:
-    return done_path(step).exists() and not code_changed(step)
+def is_done(step: Step, tag: str | None = None) -> bool:
+    """Có file .done và (bước notebook) code chưa sửa sau lần chạy đó; với tag (--rerun) thì file .done còn phải là
+    của lượt chạy mang nhãn đó."""
+    if not done_path(step).exists() or code_changed(step):
+        return False
+    return tag is None or _done_info(step).get("tag") == tag
+
+
+def _done_info(step: Step) -> dict:
+    try:
+        return json.loads(done_path(step).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 def _now() -> str:
@@ -299,18 +315,19 @@ def run_step(step: Step, cmd: list[str], notebook_env: dict[str, str] | None = N
     return code, seconds, peak
 
 
-def print_status(steps: list[Step]) -> None:
+def print_status(steps: list[Step], tag: str | None = None) -> None:
     total, n_done = 0.0, 0
     width = max(len(s.name) for s in steps)
     for s in steps:
-        if is_done(s):
-            info = json.loads(done_path(s).read_text(encoding="utf-8"))
+        if is_done(s, tag):
+            info = _done_info(s)
             total += info["seconds"]
             n_done += 1
-            print(f"  xong  {s.name:<{width}}  {_duration(info['seconds']):>14}  RAM đỉnh {info['max_rss_gib']:5.1f} GiB"
-                  f"  ({info['end']})")
+            print(f"  xong  {s.name:<{width}}  {_duration(info['seconds']):>14}  "
+                  f"RAM đỉnh {info['max_rss_gib']:5.1f} GiB  ({info['end']})")
         else:
-            state = ("chạy lại: code notebook đã sửa" if done_path(s).exists() else
+            state = ("chạy lại: code notebook đã sửa" if code_changed(s) else
+                     f"chờ chạy lại (lượt {tag})" if done_path(s).exists() else
                      "đang dở" if log_path(s).exists() else "chưa chạy")
             print(f"  ·     {s.name:<{width}}  {state}")
     print(f"{n_done}/{len(steps)} bước đã xong, tổng thời gian chạy {_duration(total)}. "
@@ -334,20 +351,24 @@ def main() -> None:
     parser.add_argument("--from", dest="start", metavar="BƯỚC", help="bắt đầu từ bước này")
     parser.add_argument("--until", metavar="BƯỚC", help="dừng sau bước này")
     parser.add_argument("--force", action="store_true", help="chạy lại cả các bước đã xong (trong các bước được chọn)")
+    parser.add_argument("--rerun", metavar="NHÃN",
+                        help="chạy lại các bước được chọn một lần cho mỗi nhãn: bước đã xong trong lượt cùng nhãn "
+                             "thì bỏ qua")
     parser.add_argument("--dry-run", action="store_true", help="chỉ in lệnh của các bước sẽ chạy")
     # Bản đầu của notebook Colab truyền --kernel ids. Nay notebook luôn chạy bằng kernel riêng (make_kernel) nên
     # tham số này không còn tác dụng; vẫn nhận để lệnh cũ không lỗi.
     parser.add_argument("--kernel", help=argparse.SUPPRESS)
     parser.add_argument("--notebooks-out", type=Path, metavar="THƯ_MỤC",
-                        help="lưu notebook đã chạy vào thư mục này thay vì ghi đè notebooks/ (Colab: thư mục trên Drive)")
+                        help="lưu notebook đã chạy vào thư mục này thay vì ghi đè notebooks/ "
+                             "(Colab: thư mục trên Drive)")
     args = parser.parse_args()
 
     steps = build_steps()
     chosen = select(steps, args.only, args.skip, args.start, args.until)
     if args.list:
-        print_status(steps)
+        print_status(chosen, args.rerun)
         return
-    todo = [s for s in chosen if args.force or not is_done(s)]
+    todo = [s for s in chosen if args.force or not is_done(s, args.rerun)]
     if args.dry_run:
         for s in todo:
             print(f"{s.name}: {' '.join(command(s, args.notebooks_out))}")
@@ -375,15 +396,17 @@ def main() -> None:
             code, seconds, peak = run_step(step, cmd, notebook_env)
             if code != 0:
                 raise SystemExit(f"\nBước {step.name} lỗi (mã thoát {code}) sau {_duration(seconds)}. "
-                                 f"Log: {log_path(step)}\nSửa lỗi rồi chạy lại đúng lệnh cũ: các bước đã xong sẽ được bỏ qua.")
+                                 f"Log: {log_path(step)}\nSửa lỗi rồi chạy lại đúng lệnh cũ: "
+                                 "các bước đã xong sẽ được bỏ qua.")
             done_path(step).write_text(json.dumps({
                 "step": step.name, "command": cmd, "commit": _git_commit(), "end": _now(),
                 "seconds": round(seconds, 1), "max_rss_gib": round(peak, 2),
+                **({"tag": args.rerun} if args.rerun else {}),
             }, ensure_ascii=False, indent=1), encoding="utf-8")
             print(f"--> {step.name} xong sau {_duration(seconds)}, RAM đỉnh {peak:.1f} GiB "
                   f"(tổng lượt này: {_duration(time.time() - t0)})", flush=True)
         print(f"\nXong {len(todo)} bước sau {_duration(time.time() - t0)}.")
-        print_status(steps)
+        print_status(chosen, args.rerun)
     except KeyboardInterrupt:
         raise SystemExit("\nĐã dừng. Chạy lại đúng lệnh cũ để làm tiếp.")
     finally:

@@ -139,3 +139,27 @@ def test_notebook_sua_code_sau_lan_chay_thi_chay_lai(tmp_path, monkeypatch):
     assert not run_all.is_done(step)                                          # sửa code: chạy lại
     run_all.done_path(step).write_text(json.dumps({"commit": "khongcocommitnay"}))
     assert run_all.is_done(step)                                              # không tra được commit: coi như chưa sửa
+
+
+def test_rerun_theo_nhan_moi_nhan_chay_lai_mot_lan(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(run_all, "RUN_DIR", tmp_path)
+    step = next(s for s in STEPS if s.name == "autoencoder")
+    info = {"step": step.name, "seconds": 5, "max_rss_gib": 1.0, "end": "2026-12-22 10:00:00"}
+    assert not run_all.is_done(step) and not run_all.is_done(step, "gpu-1")
+    run_all.done_path(step).write_text(json.dumps(info))                      # lượt chạy cũ, không nhãn
+    assert run_all.is_done(step) and not run_all.is_done(step, "gpu-1")
+    run_all.done_path(step).write_text(json.dumps({**info, "tag": "gpu-1"}))   # xong trong lượt gpu-1
+    assert run_all.is_done(step) and run_all.is_done(step, "gpu-1") and not run_all.is_done(step, "gpu-2")
+    run_all.print_status([step], "gpu-2")
+    out = capsys.readouterr().out
+    assert "chờ chạy lại (lượt gpu-2)" in out and "0/1 bước đã xong" in out
+
+    def main(*argv):
+        monkeypatch.setattr(sys, "argv", ["run_all.py", *argv])
+        run_all.main()
+        return capsys.readouterr().out
+
+    assert "04_run_autoencoder.py" not in main("--only", "autoencoder", "--rerun", "gpu-1", "--dry-run")
+    assert "04_run_autoencoder.py" in main("--only", "autoencoder", "--rerun", "gpu-2", "--dry-run")
+    listing = main("--only", "autoencoder", "tabpfn-*", "--rerun", "gpu-1", "--list")      # --list: chỉ bước được chọn
+    assert "1/3 bước đã xong" in listing and "tabpfn-unsw" in listing and "classify" not in listing

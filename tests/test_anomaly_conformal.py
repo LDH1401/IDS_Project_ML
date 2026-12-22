@@ -64,7 +64,8 @@ def _ocsvm_benign():
 
 
 def test_ocsvm_it_dong_cho_dung_diem_nhu_truoc_c6():
-    """Không quá OCSVM_MAX_TRAIN_ROWS dòng: fit trên mọi dòng như pipeline trước C6; chấm theo lô chỉ lệch ở mức làm tròn.
+    """Không quá OCSVM_MAX_TRAIN_ROWS dòng: fit trên mọi dòng như pipeline trước C6; chấm theo lô chỉ lệch ở mức
+    làm tròn.
 
     Lô rất nhỏ (ở đây 7 dòng) có thể lệch ở chữ số cuối vì BLAS dùng nhánh tính khác; lô thật (200.000 dòng) cho
     điểm giống hệt bản cũ trên dữ liệu thật (C6, so cả 11 kịch bản UNSW S2–S4 và mẫu CIC-2018).
@@ -84,7 +85,8 @@ def test_ocsvm_it_dong_cho_dung_diem_nhu_truoc_c6():
     new = anomaly.make_detector("ocsvm", seed=config.RANDOM_STATE)
     new[-1].set_params(batch_size=7)            # nhiều lô, lô cuối lẻ
     new.fit(X_train)
-    np.testing.assert_allclose(anomaly.anomaly_score(new, X_test), anomaly.anomaly_score(old, X_test), rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(anomaly.anomaly_score(new, X_test), anomaly.anomaly_score(old, X_test),
+                               rtol=1e-12, atol=1e-12)
 
 
 def test_ocsvm_nhieu_dong_thi_fit_tren_mau():
@@ -185,3 +187,38 @@ def test_autoencoder_ngoai_model_names_va_cham_diem_ngoai_lai():
     assert s_out.shape == (len(X_outlier),)
     assert np.isfinite(s_norm).all() and np.isfinite(s_out).all()
     assert float(np.median(s_out)) > float(np.median(s_norm))
+
+
+def test_autoencoder_diem_scaled_doi_sau_khi_fit_va_giam_learning_rate():
+    pytest.importorskip("torch")
+    df = make_flows(350, seed=42, n_duplicates=0)
+    cols = preprocessing.feature_columns(df)
+    benign = df[df[config.LABEL_BIN] == 0][cols].reset_index(drop=True)
+    det = anomaly.make_detector("autoencoder", seed=config.RANDOM_STATE)
+    det[-1].set_params(epochs=6, batch_size=64, patience=0, lr_patience=1, max_samples=None, device="cpu",
+                       score="scaled")
+    det.fit(benign)
+    ae = det[-1]
+    assert ae.device_ == "cpu"
+    assert ae.n_train_samples_ == len(benign) - round(len(benign) * ae.val_fraction)    # max_samples=None: mọi dòng
+    assert len(ae.lrs_) == len(ae.train_losses_) == 6 and ae.lrs_[0] == ae.lr
+    assert all(ae.lr / 64 <= lr <= ae.lr for lr in ae.lrs_)
+    assert ae.feature_mse_.shape == (ae.input_dim_,) and (ae.feature_mse_ >= 0).all()
+    scaled = anomaly.anomaly_score(det, benign)
+    ae.set_params(score="mse")                                         # đổi kiểu điểm không cần train lại
+    mse = anomaly.anomaly_score(det, benign)
+    assert np.isfinite(scaled).all() and not np.allclose(scaled, mse)
+    ae.set_params(score="khong-co")
+    with pytest.raises(ValueError, match="score"):
+        anomaly.anomaly_score(det, benign)
+
+
+def test_torch_device():
+    torch = pytest.importorskip("torch")
+    assert str(anomaly.torch_device("cpu")) == "cpu"
+    assert str(anomaly.torch_device("auto")) == ("cuda" if torch.cuda.is_available() else "cpu")
+    with pytest.raises(ValueError, match="device"):
+        anomaly.torch_device("tpu")
+    if not torch.cuda.is_available():
+        with pytest.raises(RuntimeError, match="GPU"):
+            anomaly.torch_device("cuda")

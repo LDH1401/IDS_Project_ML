@@ -8,7 +8,8 @@ Cách dùng (A6):
     y_pred, score = predict_with_score(model, test[cols])  # score: điểm "là tấn công"
 Đặc trưng sau tiền xử lý (SHAP, A9): preprocessor(model).transform(X); mô hình đã fit: model[-1].
 Tuning (A8): study = tune("xgb", X, y); make_classifier("xgb", params=study.best_params).
-TabPFN (A14): make_classifier("tabpfn"), train trên training_rows(train, "tabpfn") (tối đa 10 nghìn dòng).
+TabPFN (A14): make_classifier("tabpfn"), train trên training_rows(train, "tabpfn") (tối đa 10 nghìn dòng); chạy trên
+GPU nếu có. Tập train lớn hơn: mỗi lượt ensemble nhìn một tập con (scripts/03_run_tabpfn.py, context_subsets).
 """
 from __future__ import annotations
 
@@ -32,7 +33,8 @@ SAMPLER_STEP = "sample"               # tên bước lấy mẫu trong Pipeline 
 SMOTE_K_NEIGHBORS = 5                 # SMOTE: số láng giềng cùng lớp dùng để nội suy
 XGB_PARAMS = {"n_estimators": 300, "learning_rate": 0.1, "max_depth": 8}   # tham số của A6
 # A14: 2 lượt ensemble thay cho mặc định 8 của thư viện để chạy kịp trên CPU; ở 1.000 dòng train, 8 lượt chậm hơn
-# 3,5–5,6 lần mà macro-F1 chỉ chênh −0,001 (UNSW) và +0,005 (CIC-2018) (results/metrics/a14_estimators.csv)
+# 3,5–5,6 lần mà macro-F1 chỉ chênh −0,001 (UNSW) và +0,005 (CIC-2018) (lượt C6). Có GPU thì
+# scripts/03_run_tabpfn.py truyền n_estimators=8 qua params.
 TABPFN_PARAMS = {"n_estimators": 2}
 # SVM và KNN không chạy nổi trên hàng triệu dòng: giới hạn số dòng train (kế hoạch mục 8.3, training_rows).
 # TabPFN v2 được huấn luyện trước cho tối đa 10 nghìn dòng train.
