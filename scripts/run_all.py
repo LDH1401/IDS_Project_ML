@@ -9,7 +9,8 @@ Trên Google Colab: chạy qua notebook colab/run_all_colab.ipynb (README, mục
 
 - Mỗi bước là một lệnh con: pytest, một script, hoặc một notebook chạy bằng nbconvert. Log đầy đủ ghi nối vào
   results/run_all/<bước>.log; bước xong thì ghi results/run_all/<bước>.done (thời gian chạy, RAM đỉnh).
-- Chạy lại lệnh này thì bỏ qua các bước đã có file .done. Bị ngắt giữa chừng (Colab mất kết nối, hết phiên): chạy
+- Chạy lại lệnh này thì bỏ qua các bước đã có file .done, trừ notebook đã sửa code sau lần chạy đó (so với commit
+  ghi trong file .done; chỉ sửa ô chữ thì không tính). Bị ngắt giữa chừng (Colab mất kết nối, hết phiên): chạy
   lại đúng lệnh cũ, bước đang dở chạy lại từ đầu. Chạy lại một bước bằng --force thì các bước sau dùng kết quả
   của nó không tự chạy lại: thêm --from <bước> --force nếu cần.
 - Bước nào lỗi thì dừng ngay và in đường dẫn log; sửa xong chạy lại lệnh cũ.
@@ -143,6 +144,27 @@ def done_path(step: Step) -> Path:
 
 def log_path(step: Step) -> Path:
     return RUN_DIR / f"{step.name}.log"
+
+
+def notebook_code(text: str) -> list[str]:
+    """Mã của các ô code trong một notebook (nội dung file .ipynb), bỏ qua ô chữ và output."""
+    return ["".join(c["source"]) for c in json.loads(text)["cells"] if c["cell_type"] == "code"]
+
+
+def code_changed(step: Step) -> bool:
+    """Bước notebook đã xong nhưng code của notebook đã sửa sau commit của lần chạy đó (ghi trong file .done)."""
+    if step.kind != "notebook" or not done_path(step).exists():
+        return False
+    commit = json.loads(done_path(step).read_text(encoding="utf-8")).get("commit", "?")
+    then = subprocess.run(["git", "show", f"{commit}:{step.args[0]}"], cwd=ROOT, capture_output=True,
+                          text=True, encoding="utf-8")
+    if then.returncode != 0:            # không tra được commit đó (không phải repo git, commit lạ): coi như chưa sửa
+        return False
+    return notebook_code(then.stdout) != notebook_code((ROOT / step.args[0]).read_text(encoding="utf-8"))
+
+
+def is_done(step: Step) -> bool:
+    return done_path(step).exists() and not code_changed(step)
 
 
 def _now() -> str:
@@ -281,14 +303,15 @@ def print_status(steps: list[Step]) -> None:
     total, n_done = 0.0, 0
     width = max(len(s.name) for s in steps)
     for s in steps:
-        if done_path(s).exists():
+        if is_done(s):
             info = json.loads(done_path(s).read_text(encoding="utf-8"))
             total += info["seconds"]
             n_done += 1
             print(f"  xong  {s.name:<{width}}  {_duration(info['seconds']):>14}  RAM đỉnh {info['max_rss_gib']:5.1f} GiB"
                   f"  ({info['end']})")
         else:
-            state = "đang dở" if log_path(s).exists() else "chưa chạy"
+            state = ("chạy lại: code notebook đã sửa" if done_path(s).exists() else
+                     "đang dở" if log_path(s).exists() else "chưa chạy")
             print(f"  ·     {s.name:<{width}}  {state}")
     print(f"{n_done}/{len(steps)} bước đã xong, tổng thời gian chạy {_duration(total)}. "
           f"Trạng thái lưu ở {RUN_DIR}")
@@ -324,7 +347,7 @@ def main() -> None:
     if args.list:
         print_status(steps)
         return
-    todo = [s for s in chosen if args.force or not done_path(s).exists()]
+    todo = [s for s in chosen if args.force or not is_done(s)]
     if args.dry_run:
         for s in todo:
             print(f"{s.name}: {' '.join(command(s, args.notebooks_out))}")

@@ -1,6 +1,8 @@
 """Kiểm tra scripts/run_all.py (C6): đủ bước, đúng thứ tự phụ thuộc, lệnh hợp lệ; kernel của notebook chạy được cả
 khi máy có cấu hình IPython kiểu Colab."""
 import importlib.util
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -104,3 +106,36 @@ def test_chon_buoc():
         run_all.select(STEPS, only=["khong-co-buoc-nay"])
     with pytest.raises(SystemExit):
         run_all.select(STEPS, start="khong-co-buoc-nay")
+
+
+def test_notebook_sua_code_sau_lan_chay_thi_chay_lai(tmp_path, monkeypatch):
+    import nbformat
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    nb_path = tmp_path / "notebooks" / "nho.ipynb"
+    nb_path.parent.mkdir()
+    nb = nbformat.v4.new_notebook(cells=[nbformat.v4.new_markdown_cell("# chữ"), nbformat.v4.new_code_cell("x = 1")])
+    nbformat.write(nb, nb_path)
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "notebook")
+    monkeypatch.setattr(run_all, "ROOT", tmp_path)
+    monkeypatch.setattr(run_all, "RUN_DIR", tmp_path / "run_all")
+    run_all.RUN_DIR.mkdir()
+    step = run_all.Step("nb-nho", ("notebooks/nho.ipynb",), kind="notebook")
+    assert not run_all.is_done(step)                                          # chưa chạy
+    run_all.done_path(step).write_text(json.dumps({"commit": git("rev-parse", "--short", "HEAD")}))
+    assert run_all.is_done(step)
+
+    nb.cells[0].source = "# chữ đã sửa"
+    nb.cells[1].outputs = [nbformat.v4.new_output("stream", name="stdout", text="1")]
+    nbformat.write(nb, nb_path)
+    assert run_all.is_done(step)                                              # sửa ô chữ, có output: không chạy lại
+    nb.cells[1].source = "x = 2"
+    nbformat.write(nb, nb_path)
+    assert not run_all.is_done(step)                                          # sửa code: chạy lại
+    run_all.done_path(step).write_text(json.dumps({"commit": "khongcocommitnay"}))
+    assert run_all.is_done(step)                                              # không tra được commit: coi như chưa sửa
