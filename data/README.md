@@ -40,7 +40,7 @@ Kích thước và cách lấy mẫu (`N_SUBSAMPLE` trong `scripts/01_prepare_da
 | UNSW | 2.390.275 flow | giữ toàn bộ, 70 MB | 69,38% |
 | CIC-2018 | 18.893.708 flow | giữ toàn bộ (từ C6) | 89,23% (2.035.760 flow phân biệt) |
 
-- Từ C6, CIC-2018 cũng giữ toàn bộ. `make data` nạp cả file: RAM đỉnh khoảng 17 GiB, ước tính bằng cách đo 2,6 GiB trên 3 triệu dòng đầu rồi nhân theo số dòng. Vì vậy chạy trên Colab High-RAM (README, mục chạy lại toàn bộ trên Google Colab).
+- Từ C6, CIC-2018 cũng giữ toàn bộ. `make data` nạp cả file: trên Colab bước này mất 69 giây, RAM đỉnh 12,9 GiB (ước tính trước khi chạy là khoảng 17 GiB); các bước sau cần nhiều hơn, tới 24,5 GiB khi train S1. Vì vậy chạy trên Colab High-RAM (README, mục chạy lại toàn bộ trên Google Colab).
 - Máy ít RAM vẫn tạo được mẫu như trước C6: `python scripts/01_prepare_data.py --dataset cic2018 --subsample 1000000`.
   - Lấy mẫu phân tầng theo cột `Attack` (`data.subsample_stratified`, seed 42). Loại tấn công nào có không quá 10.000 flow thì giữ hết. Loại lớn hơn được ít nhất 10.000 flow; phần ngân sách còn lại chia cho các loại lớn theo đúng tỉ lệ của chúng.
   - Với 1 triệu flow, Benign chiếm 83,4% mẫu (88,0% trong file gốc), tỉ lệ trùng lặp trên mẫu là 77,44%.
@@ -58,7 +58,7 @@ Cách làm sạch (`data.clean`, dùng chung cho cả hai bộ):
 
 ## 3. File chia → `data/splits/{bộ}_{kịch bản}.parquet`
 
-> Mọi số của CIC-2018 trong mục này (tỉ lệ trùng lặp, bảng số dòng, bảng họ S3, các tỉ lệ kiểm tra) là của mẫu 1 triệu flow trước C6; cập nhật sau khi chạy lại với toàn bộ dữ liệu.
+> Số của CIC-2018 trong mục này là của toàn bộ 18.893.708 flow (lần chạy lại C6 trên Colab). Trước C6 các số này tính trên mẫu 1 triệu flow.
 
 Tạo bằng `make splits`. Hai cột: `row_id` và `split` ∈ {`train`, `cal`, `test`, `drop`}.
 
@@ -75,7 +75,7 @@ Cách chia (`src/splits.py`, seed 42):
 | S3-<họ> | khử trùng lặp; toàn bộ họ bị giấu vào test; Benign chia 70/30 giống hệt S2; các họ tấn công khác vào train hết. Tập test chỉ gồm họ bị giấu và Benign (kế hoạch mục 4.2) |
 | S4 | khử trùng lặp, mọi dòng còn lại vào train |
 
-- Bản trùng lặp: hai flow giống hệt nhau ở mọi đặc trưng mô hình nhìn thấy và ở `label_family` (`splits.dedup_columns`). Mỗi nhóm giữ dòng đầu tiên. Khoá này khác cột `Attack` dùng ở bảng mục 2 nên tỉ lệ hơi khác: UNSW 69,42%, CIC-2018 77,49%.
+- Bản trùng lặp: hai flow giống hệt nhau ở mọi đặc trưng mô hình nhìn thấy và ở `label_family` (`splits.dedup_columns`). Mỗi nhóm giữ dòng đầu tiên. Khoá này khác cột `Attack` dùng ở bảng mục 2 nên kết quả hơi khác: UNSW 69,42%; CIC-2018 vẫn 89,23% nhưng còn 2.035.337 flow phân biệt (2.035.760 ở mục 2).
 - Sau mọi cách chia: 20% Benign ở train chuyển sang `cal` (`splits.add_calibration`).
 - Mỗi lớp được chia bằng một luồng ngẫu nhiên riêng, nên Benign (train, cal, test) ở S2 và mọi S3-<họ> là đúng cùng các dòng: FPR của các kịch bản này so sánh trực tiếp được.
 
@@ -85,17 +85,17 @@ Số dòng (`make splits` in ra bảng này):
 |---|---|---|---|---|---|
 | UNSW | S1 | 1.351.862 | 321.331 | 717.082 | 0 |
 | UNSW | S2 | 414.924 | 96.678 | 219.258 | 1.659.415 |
-| UNSW | S4 | 592.748 | 138.112 | (225.138 dòng của CIC-2018) | 1.659.415 |
-| CIC-2018 | S1 | 583.292 | 116.708 | 300.000 | 0 |
-| CIC-2018 | S2 | 134.105 | 23.491 | 67.542 | 774.862 |
-| CIC-2018 | S4 | 191.580 | 33.558 | (730.860 dòng của UNSW) | 774.862 |
+| UNSW | S4 | 592.748 | 138.112 | (2.035.337 dòng của CIC-2018) | 1.659.415 |
+| CIC-2018 | S1 | 10.896.616 | 2.328.979 | 5.668.113 | 0 |
+| CIC-2018 | S2 | 1.208.939 | 215.797 | 610.601 | 16.858.371 |
+| CIC-2018 | S4 | 1.727.055 | 308.282 | (730.860 dòng của UNSW) | 16.858.371 |
 
-Kiểm tra trên file thật: ở S2, S3, S4 không còn bản trùng và không dòng test nào trùng một dòng train/cal; ở S1, 70,25% dòng test của UNSW (81,56% của CIC-2018) có bản sao y hệt trong train/cal. Giữa hai bộ (S4) không có flow nào trùng cả đặc trưng lẫn `label_bin`.
+Kiểm tra trên file thật: ở S2, S3, S4 không còn bản trùng, và ở S2, S3 không dòng test nào trùng một dòng train/cal; ở S1, 70,25% dòng test của UNSW (90,93% của CIC-2018) có bản sao y hệt trong train/cal. Giữa hai bộ (S4) chỉ có 10 vectơ đặc trưng xuất hiện ở cả hai bộ (4 cùng `label_bin`, 6 khác), không đáng kể so với 730.860 và 2.035.337 dòng.
 
 **Họ bị giấu ở S3** (`S3_FAMILIES` trong `scripts/02_make_splits.py`). Tiêu chí: còn ít nhất 1.000 flow sau khi khử trùng lặp, để Detection Rate trên họ đó có sai số chuẩn không quá khoảng 1,6 điểm phần trăm. Cột cuối: tỉ lệ flow của họ (khi bị giấu) có đặc trưng giống hệt một flow ở train/cal. Hai trường hợp có ý nghĩa ngược nhau:
 
 - Giống một flow của họ tấn công khác (mọi họ trừ `other` của CIC-2018): flow vẫn bị bắt như một họ đã biết, nên Detection Rate trên họ có tỉ lệ này cao là con số lạc quan.
-- Giống một flow Benign (chỉ `other` của CIC-2018, tức Infilteration): không mô hình nào phân biệt được các flow này với Benign, nên Detection Rate trên họ bị chặn trên, ở đây khoảng 66,5%. Ở UNSW chỉ có 4 flow tấn công giống hệt một flow Benign.
+- Giống một flow Benign (chỉ `other` của CIC-2018, tức Infilteration): không mô hình nào phân biệt được các flow này với Benign, nên Detection Rate trên họ bị chặn trên, ở đây khoảng 63,6%. Ở UNSW chỉ có 4 flow tấn công giống hệt một flow Benign.
 
 | Bộ | Họ | Flow sau khử trùng lặp | Chọn | Giống hệt một flow train/cal |
 |---|---|---|---|---|
@@ -104,13 +104,13 @@ Kiểm tra trên file thật: ở S2, S3, S4 không còn bản trùng và không
 | UNSW | other | 2.372 | | 28,5% |
 | UNSW | recon | 1.495 | ✓ | 60,9% |
 | UNSW | bot-backdoor | 786 | quá ít | 69,5% |
-| CIC-2018 | dos | 48.690 | ✓ | 3,2% |
-| CIC-2018 | other (Infilteration) | 4.644 | ✓ | 33,5% (với Benign) |
-| CIC-2018 | exploit-web | 2.206 | | 71,7% (với dos) |
-| CIC-2018 | bruteforce | 1.689 | ✓ (SSH 1.675, FTP 14) | 0,0% |
-| CIC-2018 | bot-backdoor | 119 | quá ít | 0,0% |
+| CIC-2018 | dos | 453.393 | ✓ | 0,4% |
+| CIC-2018 | other (Infilteration) | 23.138 | ✓ | 36,4% (với Benign) |
+| CIC-2018 | bruteforce | 14.720 | ✓ (SSH 14.701, FTP 19) | 0,0% |
+| CIC-2018 | exploit-web | 2.206 | | 87,9% (với dos) |
+| CIC-2018 | bot-backdoor | 472 | quá ít | 0,0% |
 
-CIC-2018 thay `bot-backdoor` của bản nháp bằng `other`: đủ lớn, và không trùng đặc trưng với họ tấn công nào. Còn `exploit-web` phần lớn trông y hệt DDoS-HOIC nên giấu đi vẫn không phải zero-day thật. Khi đọc kết quả S3-other, so Detection Rate với mức trần khoảng 66,5% chứ không phải 100%.
+CIC-2018 thay `bot-backdoor` của bản nháp bằng `other`: đủ lớn, và không trùng đặc trưng với họ tấn công nào. Còn `exploit-web` phần lớn trông y hệt DDoS-HOIC nên giấu đi vẫn không phải zero-day thật. Khi đọc kết quả S3-other, so Detection Rate với mức trần khoảng 63,6% chứ không phải 100%.
 
 ## 4. Chia sẻ qua Kaggle
 

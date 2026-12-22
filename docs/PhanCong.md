@@ -192,9 +192,9 @@
 - [ ] **C5 · Review chéo** · tuần 1–6 · 🔴
   - [ ] Code: review mỗi tuần trước khi merge vào `main`
   - [ ] Báo cáo: review chéo ở tuần 6
-- [ ] **C6 · Chạy lại toàn bộ từ dữ liệu thô** · tuần 6 · 🔴
-  - [ ] Môi trường sạch, làm đúng theo README, chạy `make all` · 21/12: CIC-2018 chuyển sang giữ toàn bộ 18,9 triệu flow (`make data` cần khoảng 17 GiB RAM); thêm `scripts/run_all.py` (chạy pytest, mọi bước, 12 notebook; chạy tiếp được khi bị ngắt) và notebook `colab/run_all_colab.ipynb` để chạy trên Colab High-RAM; chờ chạy
-  - [ ] Kết quả khớp với kết quả trong báo cáo
+- [x] **C6 · Chạy lại toàn bộ từ dữ liệu thô** · tuần 6 · 🔴
+  - [x] Môi trường sạch, làm đúng theo README, chạy `make all` · 21/12: CIC-2018 chuyển sang giữ toàn bộ 18,9 triệu flow; thêm `scripts/run_all.py` (chạy pytest, mọi bước, 12 notebook; chạy tiếp được khi bị ngắt) và notebook `colab/run_all_colab.ipynb` để chạy trên Colab High-RAM · 22/12: chạy xong trên Colab Pro (12 nhân ảo, 53 GiB RAM, không GPU), 42/42 bước trong 10 giờ 21 phút; RAM đỉnh 24,5 GiB (train S1 của CIC-2018), `make data` 12,9 GiB; bảng, hình, log và notebook đã chạy đưa vào repo, nhận xét trong notebook cập nhật theo số mới
+  - [x] Kết quả khớp với kết quả trong báo cáo · 22/12: UNSW cho đúng số của lần chạy trên máy cá nhân, trừ TabPFN (macro-F1 0,613 → 0,615), Autoencoder (PyTorch trên CPU phụ thuộc máy) và một ô của A12 (SVM, stack, ε = 0,5: Recall 0,514 → 0,515); CIC-2018 đổi vì dùng toàn bộ dữ liệu (XGBoost S2 macro-F1 0,749; S3-bruteforce: hệ lai bắt 96,01% so với 0,13% của XGBoost)
 - [ ] **C7 · Slide và tập bảo vệ** · tuần 6 · 🔴
   - [ ] 4 slide chung (mục 6)
   - [ ] Mỗi người tập trình bày phần của người kia
