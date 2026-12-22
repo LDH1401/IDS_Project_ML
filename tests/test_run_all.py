@@ -1,4 +1,5 @@
-"""Kiểm tra danh sách bước của scripts/run_all.py (C6): đủ bước, đúng thứ tự phụ thuộc, lệnh hợp lệ."""
+"""Kiểm tra scripts/run_all.py (C6): đủ bước, đúng thứ tự phụ thuộc, lệnh hợp lệ; kernel của notebook chạy được cả
+khi máy có cấu hình IPython kiểu Colab."""
 import importlib.util
 import sys
 from pathlib import Path
@@ -47,9 +48,51 @@ def test_lenh_cua_notebook():
     nb = next(s for s in STEPS if s.name == "nb-B01")
     inplace = run_all.command(nb)
     assert "--inplace" in inplace and inplace[-1] == "notebooks/B01_eda_cic2018.ipynb"
-    out = run_all.command(nb, kernel="ids", notebooks_out=Path("/tmp/ra"))
-    assert "--ExecutePreprocessor.kernel_name=ids" in out and "--inplace" not in out
+    out = run_all.command(nb, notebooks_out=Path("/tmp/ra"))
+    assert f"--ExecutePreprocessor.kernel_name={run_all.KERNEL_NAME}" in out and "--inplace" not in out
     assert out[out.index("--output") + 1] == "B01_eda_cic2018"          # không thêm đuôi .nbconvert
+
+
+# Cấu hình IPython có sẵn trên máy Colab (lỗi bước nb-A01 lúc chạy C6 trên Colab)
+COLAB_CONFIG = "c.IPKernelApp.kernel_class = 'google.colab._kernel.Kernel'\n"
+
+
+def test_kernel_rieng_bo_qua_file_cau_hinh(tmp_path):
+    from ipykernel.kernelapp import IPKernelApp
+    spec = importlib.util.spec_from_file_location("run_all_kernel", ROOT / "scripts" / "run_all_kernel.py")
+    run_all_kernel = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(run_all_kernel)
+    (tmp_path / "ipython_config.py").write_text(COLAB_CONFIG, encoding="utf-8")
+
+    thuong = IPKernelApp()
+    thuong.config_file_paths = [str(tmp_path)]
+    with pytest.raises(SystemExit):     # "Bad config encountered during initialization" rồi thoát, như trên Colab
+        thuong.load_config_file()
+    rieng = run_all_kernel.NoConfigKernelApp()
+    rieng.config_file_paths = [str(tmp_path)]
+    rieng.load_config_file()
+    assert rieng.kernel_class.__name__ == "IPythonKernel"
+
+
+def test_notebook_chay_duoc_khi_may_co_cau_hinh_ipython_kieu_colab(tmp_path, monkeypatch):
+    import nbformat
+    profile = tmp_path / "ipython_cua_may" / "profile_default"
+    profile.mkdir(parents=True)
+    (profile / "ipython_config.py").write_text(COLAB_CONFIG, encoding="utf-8")
+    monkeypatch.setenv("IPYTHONDIR", str(profile.parent))     # kernel thường đọc file này rồi chết ngay khi khởi động
+    monkeypatch.setattr(run_all, "RUN_DIR", tmp_path / "run_all")
+    run_all.RUN_DIR.mkdir()
+    nb_path = tmp_path / "nho.ipynb"
+    nbformat.write(nbformat.v4.new_notebook(cells=[nbformat.v4.new_code_cell(
+        "import os, sys\nprint(sys.prefix)\nprint(os.environ['IPYTHONDIR'])")]), nb_path)
+
+    step = run_all.Step("nb-nho", (str(nb_path),), kind="notebook")
+    env = run_all.make_kernel(tmp_path / "kernel")
+    code, _, _ = run_all.run_step(step, run_all.command(step, notebooks_out=tmp_path / "out"), env)
+    assert code == 0, run_all.log_path(step).read_text(encoding="utf-8")
+    cell = nbformat.read(tmp_path / "out" / "nho.ipynb", as_version=4).cells[0]
+    lines = "".join(o.get("text", "") for o in cell.outputs).splitlines()
+    assert lines == [sys.prefix, str(tmp_path / "kernel" / "ipython")]   # cùng môi trường Python, thư mục IPython riêng
 
 
 def test_chon_buoc():

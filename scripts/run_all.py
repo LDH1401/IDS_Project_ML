@@ -18,6 +18,8 @@ Trên Google Colab: chạy qua notebook colab/run_all_colab.ipynb (README, mục
   04_run_autoencoder.py so hệ lai của nó với dự đoán hệ lai đã lưu ở bước anomaly. Các bước nặng tách theo bộ dữ
   liệu (và theo kịch bản ở bước phân loại) để bị ngắt thì mất ít việc.
 - Notebook chạy sau mọi script, theo thứ tự phụ thuộc: B04 đọc bảng của A03 và B03, C01 tổng hợp mọi bảng.
+  Kernel của notebook là kernel riêng run_all tạo lúc chạy (make_kernel): cùng trình Python này, không đọc cấu hình
+  IPython của máy (trên Colab, cấu hình đó làm kernel thường chết ngay khi khởi động).
 """
 from __future__ import annotations
 
@@ -28,6 +30,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -47,6 +50,7 @@ NOTEBOOKS = (
     "A05_tabpfn", "B02_anomaly_hybrid", "B03_scenarios_s3_s4", "B04_shift_analysis", "B05_conformal",
     "B06_autoencoder", "C01_results_summary",
 )
+KERNEL_NAME = "ids-run-all"     # kernel của các bước notebook, tạo lúc chạy (make_kernel)
 
 
 @dataclass(frozen=True)
@@ -80,7 +84,7 @@ def build_steps() -> list[Step]:
     return steps
 
 
-def command(step: Step, kernel: str = "python3", notebooks_out: Path | None = None) -> list[str]:
+def command(step: Step, notebooks_out: Path | None = None) -> list[str]:
     """Lệnh của một bước, chạy bằng đúng trình Python đang chạy file này (Python của môi trường dự án)."""
     py = sys.executable
     if step.kind == "pytest":
@@ -89,8 +93,28 @@ def command(step: Step, kernel: str = "python3", notebooks_out: Path | None = No
         nb = Path(step.args[0])
         where = ["--output-dir", str(notebooks_out), "--output", nb.stem] if notebooks_out else ["--inplace"]
         return [py, "-m", "nbconvert", "--to", "notebook", "--execute", *where,
-                f"--ExecutePreprocessor.kernel_name={kernel}", "--ExecutePreprocessor.timeout=-1", str(nb)]
+                f"--ExecutePreprocessor.kernel_name={KERNEL_NAME}", "--ExecutePreprocessor.timeout=-1", str(nb)]
     return [py, *step.args]
+
+
+def make_kernel(where: Path) -> dict[str, str]:
+    """Tạo kernelspec KERNEL_NAME trong thư mục where; trả về biến môi trường để nbconvert tìm thấy nó.
+
+    Kernel chạy bằng chính trình Python đang chạy file này, qua scripts/run_all_kernel.py: không đọc file cấu hình
+    IPython nào, và có thư mục IPython riêng nên cũng không chạy file startup của máy. Trên Colab, cấu hình IPython có
+    sẵn của máy đặt kernel_class = google.colab._kernel.Kernel, làm kernel thường của venv chết ngay khi khởi động.
+    """
+    spec_dir = where / "kernels" / KERNEL_NAME
+    spec_dir.mkdir(parents=True, exist_ok=True)
+    spec = {
+        "argv": [sys.executable, str(ROOT / "scripts" / "run_all_kernel.py"), "-f", "{connection_file}"],
+        "display_name": "Python (run_all)",
+        "language": "python",
+        "env": {"IPYTHONDIR": str(where / "ipython")},
+    }
+    (spec_dir / "kernel.json").write_text(json.dumps(spec, indent=1), encoding="utf-8")
+    old = os.environ.get("JUPYTER_PATH")      # thư mục đứng đầu JUPYTER_PATH được tìm kernelspec trước tiên
+    return {"JUPYTER_PATH": os.pathsep.join([str(where), old]) if old else str(where)}
 
 
 def select(steps: list[Step], only=None, skip=None, start=None, until=None) -> list[Step]:
@@ -217,11 +241,14 @@ class PeakMemory:
         return self.peak / 2**30
 
 
-def run_step(step: Step, cmd: list[str]) -> tuple[int, float, float]:
-    """Chạy một bước, in ra màn hình và ghi nối vào log. Trả về (mã thoát, số giây, RAM đỉnh GiB)."""
+def run_step(step: Step, cmd: list[str], notebook_env: dict[str, str] | None = None) -> tuple[int, float, float]:
+    """Chạy một bước, in ra màn hình và ghi nối vào log. Trả về (mã thoát, số giây, RAM đỉnh GiB).
+
+    notebook_env: biến môi trường thêm cho bước notebook (của make_kernel)."""
     env = {**os.environ, "PYTHONUNBUFFERED": "1"}
     if step.kind == "notebook":
         env.pop("MPLBACKEND", None)     # kernel dùng backend inline: hình hiện trong notebook đã chạy
+        env.update(notebook_env or {})
     else:
         env["MPLBACKEND"] = "Agg"
     start = time.time()
@@ -285,7 +312,9 @@ def main() -> None:
     parser.add_argument("--until", metavar="BƯỚC", help="dừng sau bước này")
     parser.add_argument("--force", action="store_true", help="chạy lại cả các bước đã xong (trong các bước được chọn)")
     parser.add_argument("--dry-run", action="store_true", help="chỉ in lệnh của các bước sẽ chạy")
-    parser.add_argument("--kernel", default="python3", help="kernel Jupyter để chạy notebook (mặc định python3)")
+    # Bản đầu của notebook Colab truyền --kernel ids. Nay notebook luôn chạy bằng kernel riêng (make_kernel) nên
+    # tham số này không còn tác dụng; vẫn nhận để lệnh cũ không lỗi.
+    parser.add_argument("--kernel", help=argparse.SUPPRESS)
     parser.add_argument("--notebooks-out", type=Path, metavar="THƯ_MỤC",
                         help="lưu notebook đã chạy vào thư mục này thay vì ghi đè notebooks/ (Colab: thư mục trên Drive)")
     args = parser.parse_args()
@@ -298,7 +327,7 @@ def main() -> None:
     todo = [s for s in chosen if args.force or not done_path(s).exists()]
     if args.dry_run:
         for s in todo:
-            print(f"{s.name}: {' '.join(command(s, args.kernel, args.notebooks_out))}")
+            print(f"{s.name}: {' '.join(command(s, args.notebooks_out))}")
         return
     if not todo:
         print(f"Các bước được chọn đều đã xong ({len(chosen)} bước). Xem: python scripts/run_all.py --list")
@@ -307,6 +336,8 @@ def main() -> None:
     RUN_DIR.mkdir(parents=True, exist_ok=True)
     if args.notebooks_out:
         args.notebooks_out.mkdir(parents=True, exist_ok=True)
+    kernel_dir = tempfile.TemporaryDirectory(prefix="ids_run_all_")    # kernelspec của bước notebook, xoá khi xong
+    notebook_env = make_kernel(Path(kernel_dir.name))
     lock = acquire_lock()
     t0 = time.time()
     try:
@@ -315,10 +346,10 @@ def main() -> None:
         print(f"Cần chạy {len(todo)} bước (đã xong {len(chosen) - len(todo)} trong {len(chosen)} bước được chọn).",
               flush=True)
         for i, step in enumerate(todo, 1):
-            cmd = command(step, args.kernel, args.notebooks_out)
+            cmd = command(step, args.notebooks_out)
             done_path(step).unlink(missing_ok=True)
             print(f"\n{'=' * 100}\n[{i}/{len(todo)}] {step.name} · {_now()} · {' '.join(cmd)}\n{'=' * 100}", flush=True)
-            code, seconds, peak = run_step(step, cmd)
+            code, seconds, peak = run_step(step, cmd, notebook_env)
             if code != 0:
                 raise SystemExit(f"\nBước {step.name} lỗi (mã thoát {code}) sau {_duration(seconds)}. "
                                  f"Log: {log_path(step)}\nSửa lỗi rồi chạy lại đúng lệnh cũ: các bước đã xong sẽ được bỏ qua.")
@@ -333,6 +364,7 @@ def main() -> None:
     except KeyboardInterrupt:
         raise SystemExit("\nĐã dừng. Chạy lại đúng lệnh cũ để làm tiếp.")
     finally:
+        kernel_dir.cleanup()
         release_lock(lock)
 
 
