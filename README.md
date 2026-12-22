@@ -109,7 +109,7 @@ Notebook [`colab/gpu_tabpfn_autoencoder_colab.ipynb`](colab/gpu_tabpfn_autoencod
 - Nó cài torch bản CUDA thay cho bản CPU.
 - Kết quả được đóng gói vào `ket_qua_GPU.zip`.
 
-Cách mở giống notebook C6 (thay tên file trong đường dẫn). Chọn runtime GPU A100 hoặc L4 (T4 quá chậm cho lượt này) và bật High-RAM; ước lượng khoảng 2 giờ trên A100, 3–4 giờ trên L4.
+Cách mở giống notebook C6 (thay tên file trong đường dẫn). Chọn runtime GPU A100 hoặc L4 (T4 quá chậm cho lượt này) và bật High-RAM. Lượt chạy ngày 23/12 trên A100 mất 1 giờ 27 phút (Autoencoder 39 phút, TabPFN 14 phút cho UNSW và 33 phút cho CIC-2018); trên L4 ước lượng khoảng 2,5 giờ.
 
 Bị ngắt thì Run all lại:
 
