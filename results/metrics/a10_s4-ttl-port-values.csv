@@ -1,25 +1,25 @@
 train,nhãn,cột,giá trị,tỉ lệ trong nhãn,SHAP của nhóm
-unsw,benign,MIN_TTL,128,0.5175,2.2925
-unsw,benign,MIN_TTL,0,0.2349,-0.3914
-unsw,benign,MIN_TTL,100,0.0322,1.4547
-unsw,benign,L4_DST_PORT,443,0.3675,-0.3691
-unsw,benign,L4_DST_PORT,53,0.2361,0.6704
-unsw,benign,L4_DST_PORT,3389,0.1689,-1.0367
-unsw,tấn công,MIN_TTL,63,0.4757,1.5771
-unsw,tấn công,MIN_TTL,127,0.3436,1.8909
-unsw,tấn công,MIN_TTL,128,0.0845,1.8985
-unsw,tấn công,L4_DST_PORT,80,0.6801,0.2838
-unsw,tấn công,L4_DST_PORT,22,0.1433,0.2445
-unsw,tấn công,L4_DST_PORT,53,0.0742,0.6787
-cic2018,benign,MIN_TTL,31,0.9659,-1.1432
-cic2018,benign,MIN_TTL,254,0.0145,-1.7417
-cic2018,benign,MIN_TTL,62,0.0096,1.0561
-cic2018,benign,L4_DST_PORT,6881,0.0180,-1.6679
-cic2018,benign,L4_DST_PORT,80,0.0145,0.9451
-cic2018,benign,L4_DST_PORT,21,0.0128,1.3460
-cic2018,tấn công,MIN_TTL,254,0.6996,-2.5392
-cic2018,tấn công,MIN_TTL,62,0.2960,1.6740
-cic2018,tấn công,MIN_TTL,0,0.0040,-1.0273
-cic2018,tấn công,L4_DST_PORT,80,0.3552,0.9203
+unsw,benign,MIN_TTL,128,0.6834,2.1381
+unsw,benign,MIN_TTL,0,0.1283,-0.1139
+unsw,benign,MIN_TTL,100,0.0231,1.5090
+unsw,benign,L4_DST_PORT,443,0.5667,-0.3750
+unsw,benign,L4_DST_PORT,3389,0.1320,-1.0202
+unsw,benign,L4_DST_PORT,53,0.0969,0.6697
+unsw,tấn công,MIN_TTL,63,0.4878,1.5866
+unsw,tấn công,MIN_TTL,127,0.2528,1.8342
+unsw,tấn công,MIN_TTL,128,0.1904,1.4464
+unsw,tấn công,L4_DST_PORT,80,0.6118,0.2798
+unsw,tấn công,L4_DST_PORT,22,0.1327,0.2276
+unsw,tấn công,L4_DST_PORT,8080,0.1243,-1.8772
+cic2018,benign,MIN_TTL,31,0.9659,-0.9504
+cic2018,benign,MIN_TTL,254,0.0145,-0.3257
+cic2018,benign,MIN_TTL,62,0.0096,0.8343
+cic2018,benign,L4_DST_PORT,6881,0.0180,-1.3259
+cic2018,benign,L4_DST_PORT,80,0.0145,1.2878
+cic2018,benign,L4_DST_PORT,21,0.0128,1.1770
+cic2018,tấn công,MIN_TTL,254,0.6996,-0.9524
+cic2018,tấn công,MIN_TTL,62,0.2960,1.3467
+cic2018,tấn công,MIN_TTL,0,0.0040,-1.1749
+cic2018,tấn công,L4_DST_PORT,80,0.3552,0.9861
 cic2018,tấn công,L4_DST_PORT,0,0.2640,0.4783
-cic2018,tấn công,L4_DST_PORT,25,0.0816,0.6369
+cic2018,tấn công,L4_DST_PORT,25,0.0816,1.2552
