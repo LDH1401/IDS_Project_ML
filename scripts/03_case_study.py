@@ -221,7 +221,7 @@ def main() -> None:
             old = pd.read_csv(path)
             new = pd.concat([old[old["dataset"] != args.dataset], new], ignore_index=True)
         new.to_csv(path, index=False)
-        print(f"→ {path.relative_to(config.ROOT)}")
+        print(f"→ {path.relative_to(config.ROOT) if path.is_relative_to(config.ROOT) else path}")
 
 
 if __name__ == "__main__":
