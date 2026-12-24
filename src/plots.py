@@ -33,7 +33,8 @@ FAMILY_COLORS = {
     "bot-backdoor": "#8c564b",
     "bruteforce": "#e377c2",
 }
-DATASET_COLORS = {"unsw": "#2563EB", "cic2018": "#D97706"}
+# toniot (C8): ba màu phân biệt được từng cặp với mọi dạng mù màu, tương phản với nền trắng đều trên 3:1.
+DATASET_COLORS = {"unsw": "#2563EB", "cic2018": "#D97706", "toniot": "#BE3A8A"}
 # Màu cố định cho ba mô hình bị tấn công ở A12 (ba ô đầu của bảng màu tham chiếu, đạt kiểm tra mù màu cho mọi cặp);
 # TabPFN (A14) lấy ô thứ tư. Vàng tương phản thấp trên nền trắng (2,05:1) nên đường của nó luôn có nhãn ghi trực tiếp.
 # Isolation Forest và hệ lai (B15) lấy ô thứ năm, sáu; bộ ba XGBoost, Isolation Forest, hệ lai đạt kiểm tra mù màu
@@ -142,6 +143,105 @@ def plot_scenario_drop(tables, dataset_names: dict | None = None, scenario_label
                       markeredgecolor="white", label=MODEL_NAMES.get(m, m)) for m in shown]
     handles.append(Line2D([], [], color="#c8c8c8", lw=1.2, label="các mô hình khác"))
     fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 1.03))
+    fig.tight_layout()
+    return fig
+
+
+def plot_auc_matrix(values, row_names: dict | None = None, network_names: dict | None = None,
+                    row_label: str = "", inside_label: str = "cùng mạng"):
+    """Ma trận ROC-AUC: hàng = nhóm cột hoặc mô hình, cột = (mạng train, mạng test).  (C8)
+
+    values: DataFrame có cột là MultiIndex (train, test); các cột cùng mạng train đứng cạnh nhau. Màu chia hai phía
+    quanh 0,5 (đoán ngẫu nhiên): xanh là còn tách đúng, cam là tách ngược. Cột có train trùng test ghi inside_label.
+    Ô trống (NaN) để trắng. Trả về Figure.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.patches import Rectangle
+
+    names = network_names or {}
+    cmap = LinearSegmentedColormap.from_list("auc", ["#a83c0c", "#efeeec", "#1757ac"])
+    n_rows = len(values)
+    x, left = [], 0.0
+    for j, (train, _) in enumerate(values.columns):
+        left += 0.25 if j and train != values.columns[j - 1][0] else 0.0      # khe hở giữa các mạng train
+        x.append(left)
+        left += 1.0
+    fig, ax = plt.subplots(figsize=(1.9 + 0.98 * left, 1.35 + 0.42 * n_rows))
+    for i in range(n_rows):
+        for j, x0 in enumerate(x):
+            v = float(values.iloc[i, j])
+            if np.isnan(v):
+                continue
+            ax.add_patch(Rectangle((x0, i), 1, 1, facecolor=cmap(v), edgecolor="white", linewidth=2))
+            linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in cmap(v)[:3]]
+            dark = np.dot(linear, (0.2126, 0.7152, 0.0722)) < 0.18     # dưới mức này chữ trắng tương phản hơn chữ đen
+            ax.text(x0 + 0.5, i + 0.5, f"{v:.2f}".replace(".", ","), ha="center", va="center", fontsize=10,
+                    color="white" if dark else TEXT_INK)
+    ax.set_xlim(0, left)
+    ax.set_ylim(n_rows, 0)
+    ax.set_xticks([x0 + 0.5 for x0 in x], [inside_label if train == test else f"→ {names.get(test, test)}"
+                                           for train, test in values.columns], fontsize=9)
+    ax.set_yticks(np.arange(n_rows) + 0.5, [(row_names or {}).get(r, r) for r in values.index])
+    for train in dict.fromkeys(values.columns.get_level_values(0)):
+        span = [x0 for x0, (t, _) in zip(x, values.columns) if t == train]
+        title = " + ".join(names.get(t, t) for t in train.split("+"))
+        ax.text((span[0] + span[-1] + 1) / 2, -0.25, f"Train trên {title}", ha="center", va="bottom", fontsize=10,
+                color=TEXT_INK)
+    ax.set_ylabel(row_label, color=TEXT_INK2)
+    ax.grid(visible=False)
+    ax.tick_params(colors=TEXT_INK2, length=0)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    return fig
+
+
+def plot_group_effect(effect, groups: list[str], row_names: dict | None = None, network_names: dict | None = None,
+                      metric: str = "roc_auc", metric_name: str = "ROC-AUC"):
+    """Bỏ từng nhóm cột thì kết quả trên mạng khác đổi bao nhiêu: mỗi nguồn train một ô.  (C8)
+
+    effect: bảng của cross.group_effect. Mỗi hàng một nhóm trong groups; mỗi mạng test một dấu (màu và hình riêng) ở
+    chênh lệch trung bình trên các tập con, đoạn thẳng là nhỏ nhất–lớn nhất. Bên phải vạch 0: bỏ nhóm thì tốt lên.
+    Trả về Figure.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import FuncFormatter
+
+    names = network_names or {}
+    markers = {"unsw": "o", "cic2018": "s", "toniot": "D"}
+    sources = list(dict.fromkeys(effect["source"]))
+    y = np.arange(len(groups))[::-1].astype(float)
+    fig, axes = plt.subplots(1, len(sources), figsize=(1.6 + 3.7 * len(sources), 1.5 + 0.55 * len(groups)),
+                             sharex=True, sharey=True, squeeze=False)
+    for ax, source in zip(axes[0], sources):
+        part = effect[effect["source"] == source]
+        tests = list(dict.fromkeys(part["test"]))
+        ax.axvline(0, color=TEXT_INK2, lw=1, zorder=1)
+        for k, test in enumerate(tests):
+            rows = part[part["test"] == test].set_index("dropped").loc[groups]
+            at = y - (k - (len(tests) - 1) / 2) * 0.3
+            color = DATASET_COLORS.get(test, TEXT_INK2)
+            ax.hlines(at, rows[f"{metric}_min"], rows[f"{metric}_max"], color=color, lw=2, zorder=2)
+            ax.scatter(rows[f"{metric}_diff"], at, s=58, marker=markers.get(test, "o"), color=color, edgecolor="white",
+                       linewidth=1.2, zorder=3)
+        ax.set_title("Train trên " + " + ".join(names.get(t, t) for t in source.split("+")), loc="left", fontsize=10,
+                     color=TEXT_INK)
+        ax.set_xlabel(f"thay đổi {metric_name}", color=TEXT_INK2)
+        ax.xaxis.set_major_formatter(FuncFormatter(
+            lambda v, _: f"{v:+.2g}".replace(".", ",").replace("-", "−") if abs(v) > 1e-9 else "0"))
+        ax.grid(axis="x", color=GRID_INK, alpha=1)
+        ax.grid(axis="y", visible=False)
+        ax.tick_params(colors=TEXT_INK2, length=0)
+        ax.spines["left"].set_visible(False)
+        ax.spines["bottom"].set_color("#c2c2c2")
+    axes[0, 0].set_yticks(y, [(row_names or {}).get(g, g) for g in groups])
+    axes[0, 0].set_ylim(-0.6, len(groups) - 0.4)
+    shown = [n for n in DATASET_COLORS if n in set(effect["test"])]
+    handles = [Line2D([], [], color=DATASET_COLORS[n], lw=2, marker=markers.get(n, "o"), ms=7, markeredgecolor="white",
+                      label=f"test trên {names.get(n, n)}") for n in shown]
+    fig.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 1.06))
     fig.tight_layout()
     return fig
 

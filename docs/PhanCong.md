@@ -200,6 +200,11 @@
 - [ ] **C7 · Slide và tập bảo vệ** · tuần 6 · 🔴
   - [ ] 4 slide chung (mục 6)
   - [ ] Mỗi người tập trình bày phần của người kia
+- [ ] **C8 · (Tuỳ chọn) S4 trên ba mạng, thêm NF-ToN-IoT-v2** · tuần 6 · 🟢 · R3, R4
+  - [x] Code, test và notebook Colab · 24/12: `src/cross.py`, `scripts/07_cross_network.py`, `run_all.py --set c8`, `colab/s4_ba_mang_colab.ipynb`; ToN-IoT có 16,9 triệu flow, còn 1.862.777 sau khử trùng lặp; ngưỡng phân loại lối tắt chốt trong code trước khi có kết quả
+  - [ ] Chạy trên Colab (CPU, High-RAM, ước tính 4–5 giờ), gửi lại `ket_qua_C8.zip`
+  - [ ] Đưa kết quả vào repo, viết nhận xét: lối tắt nào riêng của một mạng, lối tắt nào mang tính hệ thống
+  - [ ] Cập nhật báo cáo và slide
 
 ## 6. Báo cáo và slide
 
@@ -255,8 +260,8 @@ Cả nhóm viết chung trên [Google Docs](https://docs.google.com/document/d/1
 |---|---|---|---|
 | 🔴 Bắt buộc | 9 | 10 | 6 |
 | 🟡 Nên có | 4 | 3 | 0 |
-| 🟢 Có thì tốt | 2 | 3 | 1 |
-| **Tổng** | **15** | **16** | **7** |
+| 🟢 Có thì tốt | 2 | 3 | 2 |
+| **Tổng** | **15** | **16** | **8** |
 
 Số nhiệm vụ không phản ánh đúng khối lượng: A có vài nhiệm vụ lớn (A6, A12), B phải xử lý bộ dữ liệu nặng nhất (B1) và chạy nhiều kịch bản nhất (B8). Nếu sau tuần 2 một bên quá tải, chuyển bớt B10 hoặc A11 cho người còn lại.
 

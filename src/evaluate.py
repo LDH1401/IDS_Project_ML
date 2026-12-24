@@ -11,7 +11,9 @@ Nhãn "unknown" của hệ lai được tính là một cảnh báo (tức là "
   đoán "unknown" được tính là đoán sai họ.
 - per_class[lớp]: precision, recall, f1, support, và alert_rate = tỉ lệ flow của lớp đó bị cảnh báo.
   Với Benign, alert_rate chính là FPR. Với họ bị giấu ở S3, alert_rate là tỉ lệ bắt được tấn công zero-day.
-- pr_auc: average precision của lớp "tấn công" theo score (điểm càng cao càng nghi ngờ).
+- pr_auc: average precision của lớp "tấn công" theo score (điểm càng cao càng nghi ngờ). Điểm ngẫu nhiên cho giá trị
+  bằng tỉ lệ tấn công của tập test, nên không so thẳng được giữa hai tập test có tỉ lệ tấn công khác nhau.
+- roc_auc: diện tích dưới đường ROC theo score; điểm ngẫu nhiên luôn cho 0,5, dùng để so giữa các mạng (C8).
 - fpr_at_dr95: FPR nhỏ nhất khi chọn ngưỡng của score sao cho DR ≥ 95%.
 Chỉ số không xác định (ví dụ FPR khi tập test không có Benign) được trả về NaN.
 """
@@ -20,7 +22,7 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
-from sklearn.metrics import average_precision_score, precision_recall_fscore_support, roc_curve
+from sklearn.metrics import auc, average_precision_score, precision_recall_fscore_support, roc_curve
 
 from src import config
 
@@ -34,7 +36,7 @@ def evaluate(y_true, y_pred, score=None, benign_label=None) -> dict:
     Các khoá:
         n_samples, n_attack, n_benign, macro_f1, detection_rate, fpr,
         per_class ({lớp: {precision, recall, f1, support, alert_rate}}, khoá là chuỗi),
-        pr_auc, fpr_at_dr95 (chỉ khi có score)
+        pr_auc, roc_auc, fpr_at_dr95 (chỉ khi có score)
     Mọi giá trị là số Python thường, nên ghi thẳng được bằng tracking.log_experiment.
     """
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
@@ -63,9 +65,12 @@ def evaluate(y_true, y_pred, score=None, benign_label=None) -> dict:
     }
     if score is not None:
         score = _check_score(score, len(y_true))
-        both = is_attack.any() and (~is_attack).any()
-        metrics["pr_auc"] = float(average_precision_score(is_attack, score)) if both else float("nan")
-        metrics["fpr_at_dr95"] = fpr_at_detection_rate(is_attack, score, 0.95)
+        if is_attack.any() and (~is_attack).any():
+            curve = _roc(is_attack, score)                  # một lần sắp xếp cho cả hai thước đo dưới
+            metrics.update(pr_auc=float(average_precision_score(is_attack, score)),
+                           roc_auc=float(auc(*curve)), fpr_at_dr95=_fpr_at(*curve, 0.95))
+        else:
+            metrics.update(pr_auc=float("nan"), roc_auc=float("nan"), fpr_at_dr95=float("nan"))
     return metrics
 
 
@@ -86,8 +91,7 @@ def false_positive_rate(y_true, y_pred, benign_label=None) -> float:
 def fpr_at_detection_rate(y_is_attack: np.ndarray, score: np.ndarray, target_dr: float = 0.95) -> float:
     """FPR nhỏ nhất đạt được khi chọn ngưỡng sao cho Detection Rate ≥ target_dr.  (B3)
 
-    Cảnh báo khi score ≥ ngưỡng. Dùng roc_curve với drop_intermediate=False: nếu để mặc định, sklearn bỏ
-    các điểm ROC nằm thẳng hàng và có thể bỏ đúng điểm đầu tiên đạt target_dr, làm FPR bị tính cao hơn.
+    Cảnh báo khi score ≥ ngưỡng (đường ROC: xem _roc).
     """
     if not 0 < target_dr <= 1:
         raise ValueError(f"target_dr phải trong (0, 1], nhận được {target_dr}")
@@ -95,11 +99,21 @@ def fpr_at_detection_rate(y_is_attack: np.ndarray, score: np.ndarray, target_dr:
     score = _check_score(score, len(y))
     if not (y.any() and (~y).any()):
         return float("nan")
-    fpr, tpr, _ = roc_curve(y, score, drop_intermediate=False)
-    return float(fpr[np.searchsorted(tpr, target_dr, side="left")])     # tpr tăng dần, kết thúc ở 1
+    return _fpr_at(*_roc(y, score), target_dr)
 
 
 # ------------------------------------------------------------------ hàm phụ
+def _roc(is_attack: np.ndarray, score: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(FPR, TPR) ở mọi ngưỡng. drop_intermediate=False: nếu để mặc định, sklearn bỏ các điểm ROC nằm thẳng hàng và
+    có thể bỏ đúng điểm đầu tiên đạt Detection Rate cần tìm, làm FPR bị tính cao hơn."""
+    fpr, tpr, _ = roc_curve(is_attack, score, drop_intermediate=False)
+    return fpr, tpr
+
+
+def _fpr_at(fpr: np.ndarray, tpr: np.ndarray, target_dr: float) -> float:
+    return float(fpr[np.searchsorted(tpr, target_dr, side="left")])     # tpr tăng dần, kết thúc ở 1
+
+
 def _resolve_benign(y_true: np.ndarray, y_pred: np.ndarray, benign_label):
     if benign_label is None:
         benign_label = 0 if y_true.dtype.kind in "biuf" else config.BENIGN

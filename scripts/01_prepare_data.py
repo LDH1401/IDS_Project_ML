@@ -1,6 +1,7 @@
 """Bước 1: CSV gốc → làm sạch → ánh xạ nhãn → data/processed/{bộ}.parquet.  Phụ trách: A (A2); B (B1)
 
 Chạy: python scripts/01_prepare_data.py --dataset all
+      Bộ thứ ba, chỉ dùng cho S4 trên ba mạng (C8): --dataset toniot ("all" chỉ gồm hai bộ chính)
       Máy ít RAM: python scripts/01_prepare_data.py --dataset cic2018 --subsample 1000000
 """
 import argparse
@@ -15,7 +16,7 @@ from src import config, data  # noqa: E402
 # CIC-2018 có 18,9 triệu flow: nạp cả file cần máy nhiều RAM, chạy trên Colab High-RAM (README, mục chạy trên
 # Google Colab). Máy ít RAM thì thêm --subsample N: lấy mẫu phân tầng N flow, giữ toàn bộ lớp hiếm
 # (data.subsample_stratified). Trước C6, CIC-2018 dùng mẫu N = 1.000.000.
-N_SUBSAMPLE = {"unsw": None, "cic2018": None}
+N_SUBSAMPLE = {"unsw": None, "cic2018": None, "toniot": None}
 
 
 def load(dataset: str, n: int | None):
@@ -56,7 +57,7 @@ def prepare(dataset: str, n: int | None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--dataset", choices=[*config.DATASETS, "all"], default="all")
+    parser.add_argument("--dataset", choices=[*config.ALL_DATASETS, "all"], default="all")
     parser.add_argument("--subsample", type=int, metavar="N",
                         help="lấy mẫu phân tầng N flow thay vì giữ toàn bộ (máy ít RAM; bản trước C6 dùng "
                              "--dataset cic2018 --subsample 1000000)")

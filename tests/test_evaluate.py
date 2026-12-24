@@ -45,6 +45,7 @@ def test_pr_auc_va_fpr_tai_detection_rate():
     m = evaluate.evaluate(y, (score >= 0.5).astype(int), score)
     assert m["fpr_at_dr95"] == pytest.approx(1 / 5)                         # DR ≥ 95% nghĩa là bắt đủ 4/4
     assert m["pr_auc"] == pytest.approx(0.25 * 3 + 0.25 * 4 / 5)            # average precision tính tay
+    assert m["roc_auc"] == pytest.approx(19 / 20)                           # 19 trong 20 cặp (tấn công, Benign) đúng
 
 
 def test_fpr_tai_detection_rate_khong_bo_diem_roc_thang_hang():
@@ -57,7 +58,7 @@ def test_fpr_tai_detection_rate_khong_bo_diem_roc_thang_hang():
 
 def test_chi_so_khong_xac_dinh_tra_ve_nan():
     m = evaluate.evaluate([1, 1, 1], [1, 0, 1], score=[0.9, 0.1, 0.8])     # tập test không có Benign
-    assert math.isnan(m["fpr"]) and math.isnan(m["pr_auc"]) and math.isnan(m["fpr_at_dr95"])
+    assert all(math.isnan(m[k]) for k in ("fpr", "pr_auc", "roc_auc", "fpr_at_dr95"))
     assert m["detection_rate"] == pytest.approx(2 / 3)
 
 

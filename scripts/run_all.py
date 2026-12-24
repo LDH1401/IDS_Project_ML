@@ -6,7 +6,9 @@ Chạy: python scripts/run_all.py                          # mọi bước chưa
       python scripts/run_all.py --only tune-unsw --force # chạy lại một bước dù đã xong
       python scripts/run_all.py --only autoencoder "tabpfn-*" --rerun gpu-1   # chạy lại một lần, bị ngắt thì làm tiếp
       python scripts/run_all.py --dry-run                # chỉ in lệnh, không chạy
-Trên Google Colab: chạy qua notebook colab/run_all_colab.ipynb (README, mục chạy lại toàn bộ trên Google Colab).
+      python scripts/run_all.py --set c8                 # chỉ phần S4 trên ba mạng (C8), không thuộc make all
+Trên Google Colab: chạy qua notebook colab/run_all_colab.ipynb (README, mục chạy lại toàn bộ trên Google Colab);
+phần C8 qua colab/s4_ba_mang_colab.ipynb.
 
 - Mỗi bước là một lệnh con: pytest, một script, hoặc một notebook chạy bằng nbconvert. Log đầy đủ ghi nối vào
   results/run_all/<bước>.log; bước xong thì ghi results/run_all/<bước>.done (thời gian chạy, RAM đỉnh).
@@ -45,7 +47,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src import config  # noqa: E402
+from src import config, cross  # noqa: E402
 
 RUN_DIR = config.RESULTS_DIR / "run_all"
 SCENARIO_GROUPS = ("S1", "S2", "S3", "S4")                      # S3 = mọi S3-<họ>
@@ -88,6 +90,25 @@ def build_steps() -> list[Step]:
     steps.append(Step("report", ("scripts/06_make_tables_figures.py",)))
     steps += [Step(f"nb-{nb.split('_')[0]}", (f"notebooks/{nb}.ipynb",), kind="notebook") for nb in NOTEBOOKS]
     return steps
+
+
+def build_c8_steps() -> list[Step]:
+    """S4 trên ba mạng (C8): từ CSV gốc của ba bộ tới bảng và hình c8_*. Tách theo mạng dùng để train, để bị ngắt thì
+    mất ít việc. Không đụng tới kết quả của make all, trừ nhật ký chung experiments_A.csv (chỉ ghi thêm dòng C8)."""
+    script = "scripts/07_cross_network.py"
+    steps = [Step("test", ("-q", "-x"), kind="pytest")]
+    steps += [Step(f"data-{ds}", ("scripts/01_prepare_data.py", "--dataset", ds)) for ds in cross.NETWORKS]
+    steps += [Step(f"c8-splits-{ds}", ("scripts/02_make_splits.py", "--dataset", ds, "--only-s4"))
+              for ds in cross.NETWORKS]
+    steps += [Step("c8-transfer", (script, "transfer")), Step("c8-shift", (script, "shift"))]
+    steps += [Step(f"c8-models-{ds}", (script, "models", "--source", ds)) for ds in cross.NETWORKS]
+    steps += [Step(f"c8-ablation-{source.replace('+', '-')}", (script, "ablation", "--source", source))
+              for source in cross.SOURCES]
+    steps.append(Step("c8-report", (script, "report")))
+    return steps
+
+
+STEP_SETS = {"all": build_steps, "c8": build_c8_steps}
 
 
 def command(step: Step, notebooks_out: Path | None = None) -> list[str]:
@@ -345,6 +366,8 @@ def _machine_info() -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--set", choices=list(STEP_SETS), default="all",
+                        help="bộ bước: all (mặc định) là toàn bộ dự án; c8 là S4 trên ba mạng (cần thêm CSV ToN-IoT)")
     parser.add_argument("--list", action="store_true", help="in danh sách bước và trạng thái rồi thoát")
     parser.add_argument("--only", nargs="+", metavar="BƯỚC", help="chỉ chạy các bước này (tên hoặc mẫu có dấu *)")
     parser.add_argument("--skip", nargs="+", metavar="BƯỚC", help="bỏ qua các bước này (tên hoặc mẫu có dấu *)")
@@ -363,7 +386,7 @@ def main() -> None:
                              "(Colab: thư mục trên Drive)")
     args = parser.parse_args()
 
-    steps = build_steps()
+    steps = STEP_SETS[args.set]()
     chosen = select(steps, args.only, args.skip, args.start, args.until)
     if args.list:
         print_status(chosen, args.rerun)

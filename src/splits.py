@@ -11,7 +11,7 @@ Kịch bản (chi tiết ở docs/Ke_hoach_De_tai_3_IDS.docx, mục 4.2):
     S1        chia ngẫu nhiên trên dữ liệu CÒN trùng lặp
     S2        khử trùng lặp, rồi chia ngẫu nhiên
     S3-<họ>   giấu hẳn một họ tấn công khỏi train (zero-day)
-    S4        train trên bộ này, test trên bộ kia
+    S4        train trên bộ này, test trên bộ kia (S4 trên ba mạng: src/cross.py)
 
 Khử trùng lặp (S2, S3, S4): hai flow là bản trùng nếu giống hệt nhau ở mọi đặc trưng mô hình nhìn thấy và ở
 label_family (xem dedup_columns). Mỗi nhóm bản trùng giữ dòng đầu tiên, các dòng sau là "drop".
@@ -94,6 +94,14 @@ def add_calibration(split: pd.Series, df: pd.DataFrame, cal_frac: float = 0.2,
     n_cal = round(cal_frac * len(pool))
     out[pool[_rng(seed, "cal").permutation(len(pool))[:n_cal]]] = "cal"
     return _series(out, df)
+
+
+def holdout(df: pd.DataFrame, test_size: float = 0.3, seed: int = config.RANDOM_STATE) -> np.ndarray:
+    """Mảng bool: các dòng giữ lại để test trong cùng một mạng. df: flow ĐÃ khử trùng lặp.  (C8)
+
+    Chia như S2: với các dòng khác "drop" của file S4, kết quả đúng là tập test của S2, không cần file chia S2.
+    """
+    return _stratified(df[config.LABEL_FAMILY].to_numpy(), test_size, seed) == "test"
 
 
 def dedup_columns(df: pd.DataFrame) -> list[str]:

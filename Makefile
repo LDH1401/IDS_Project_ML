@@ -8,13 +8,15 @@
 # Case study bỏ sót:       make cases       (A11, XGBoost ở S2)
 # TabPFN so với XGBoost:   make tabpfn      (A14, S2, tập train nhỏ; có GPU thì tự chạy cấu hình đầy đủ hơn)
 # Autoencoder (B14):       make autoencoder (B14, S1–S4 so với Isolation Forest; có GPU thì thử 8 ứng viên)
+# S4 trên ba mạng (C8):    make cross       (cần thêm CSV NF-ToN-IoT-v2; không thuộc make all, nên chạy trên Colab)
 # Chỉ một số kịch bản:     make classify SCENARIOS="S1 S2"   (S3 = mọi S3-<họ>)
 # Kiểm tra tự động:        make test
 # Dùng Python khác:        make all PYTHON=.venv/bin/python
 
 PYTHON ?= python
 
-.PHONY: all setup test data splits classify imbalance tune tabpfn autoencoder shap ablation cases anomaly attack report
+.PHONY: all setup test data splits classify imbalance tune tabpfn autoencoder shap ablation cases anomaly attack report \
+        cross
 
 all: data splits classify imbalance tune tabpfn autoencoder shap ablation cases anomaly attack report
 
@@ -33,3 +35,4 @@ cases: ; $(PYTHON) scripts/03_case_study.py
 anomaly: ; $(PYTHON) scripts/04_run_anomaly_hybrid.py
 attack: ; $(PYTHON) scripts/05_run_adversarial.py
 report: ; $(PYTHON) scripts/06_make_tables_figures.py
+cross: ; $(PYTHON) scripts/run_all.py --set c8

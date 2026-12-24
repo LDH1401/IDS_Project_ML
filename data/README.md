@@ -8,18 +8,20 @@ Thư mục này **không đưa lên Git** (trừ file README này). Hai người
 |---|---|---|
 | NF-UNSW-NB15-v2 | `NF-UNSW-NB15-v2.csv` | A (A2) |
 | NF-CSE-CIC-IDS2018-v2 | `NF-CSE-CIC-IDS2018-v2.csv` | B (B1) |
+| NF-ToN-IoT-v2 (chỉ dùng cho S4 trên ba mạng) | `NF-ToN-IoT-v2.csv` | A (C8) |
 
 - Nguồn: trang [NIDS Datasets](https://staff.itee.uq.edu.au/marius/NIDS_datasets/) của Đại học Queensland, mục NetFlow V2. Tải tự do, không cần đăng ký:
   - NF-UNSW-NB15-v2: <https://rdm.uq.edu.au/files/8c6e2a00-ef9c-11ed-827d-e762de186848>
   - NF-CSE-CIC-IDS2018-v2 (zip 612 MB, CSV 3,2 GB): <https://rdm.uq.edu.au/files/ce5161d0-ef9c-11ed-827d-e762de186848>
+  - NF-ToN-IoT-v2 (zip 168 MB, CSV 2,7 GB): <https://rdm.uq.edu.au/files/a4ad7080-ef9c-11ed-a964-b70596e96ad5>
 - File zip có dạng BagIt: file CSV nằm trong thư mục `data/` bên trong. Kiểm tra file sau khi giải nén bằng `sha1sum -c manifest-sha1.txt`, chạy trong thư mục vừa giải nén.
 - Phải đúng **bản NetFlow v2** (45 cột, có `Label` và `Attack`), không phải v1 hay v3. Nếu thấy khoảng 80 cột (CICFlowMeter) hoặc nhiều file chia theo ngày, đó là bản gốc, sai bộ.
 - Nếu file giải nén có tên khác, sửa `RAW_FILES` trong `src/config.py`, không đổi tên ở chỗ khác.
 - File CIC-2018 rất lớn (vài GB): đọc bằng `data.scan_raw()` (Polars, đọc lười), không dùng `pd.read_csv` cho cả file.
 
-## 2. Dữ liệu đã xử lý → `data/processed/{unsw|cic2018}.parquet`
+## 2. Dữ liệu đã xử lý → `data/processed/{unsw|cic2018|toniot}.parquet`
 
-Tạo bằng `make data`. Hai bộ dùng chung một schema:
+Tạo bằng `make data` (hai bộ chính); ToN-IoT tạo riêng bằng `python scripts/01_prepare_data.py --dataset toniot`. Các bộ dùng chung một schema:
 
 | Cột | Ý nghĩa |
 |---|---|
@@ -39,6 +41,7 @@ Kích thước và cách lấy mẫu (`N_SUBSAMPLE` trong `scripts/01_prepare_da
 |---|---|---|---|
 | UNSW | 2.390.275 flow | giữ toàn bộ, 70 MB | 69,38% |
 | CIC-2018 | 18.893.708 flow | giữ toàn bộ (từ C6) | 89,23% (2.035.760 flow phân biệt) |
+| ToN-IoT (C8) | 16.940.496 flow | giữ toàn bộ | 88,97% |
 
 - Từ C6, CIC-2018 cũng giữ toàn bộ. `make data` nạp cả file: trên Colab bước này mất 69 giây, RAM đỉnh 12,9 GiB (ước tính trước khi chạy là khoảng 17 GiB); các bước sau cần nhiều hơn, tới 24,5 GiB khi train S1. Vì vậy chạy trên Colab High-RAM (README, mục chạy lại toàn bộ trên Google Colab).
 - Máy ít RAM vẫn tạo được mẫu như trước C6: `python scripts/01_prepare_data.py --dataset cic2018 --subsample 1000000`.
@@ -111,6 +114,20 @@ Kiểm tra trên file thật: ở S2, S3, S4 không còn bản trùng, và ở S
 | CIC-2018 | bot-backdoor | 472 | quá ít | 0,0% |
 
 CIC-2018 thay `bot-backdoor` của bản nháp bằng `other`: đủ lớn, và không trùng đặc trưng với họ tấn công nào. Còn `exploit-web` phần lớn trông y hệt DDoS-HOIC nên giấu đi vẫn không phải zero-day thật. Khi đọc kết quả S3-other, so Detection Rate với mức trần khoảng 63,6% chứ không phải 100%.
+
+### ToN-IoT, bộ thứ ba của S4 (C8)
+
+ToN-IoT chỉ có file chia S4: `python scripts/02_make_splits.py --dataset toniot`. Mọi chiều train → test trên ba mạng lấy dữ liệu qua `src/cross.py`; `splits.load_scenario(..., "S4")` vẫn là S4 gốc hai chiều.
+
+| Bộ | Kịch bản | train | cal | drop |
+|---|---|---|---|---|
+| ToN-IoT | S4 | 1.709.855 | 152.922 | 15.077.719 |
+
+- Sau khử trùng lặp còn 1.862.777 flow, 58,95% là tấn công (UNSW 5,5%, CIC-2018 24,3%). PR-AUC của một mô hình đoán ngẫu nhiên bằng đúng tỉ lệ này, nên khi so giữa các mạng phải dùng ROC-AUC.
+- Theo họ: benign 764.611 · exploit-web 336.025 · recon 292.624 · dos 284.503 · bruteforce 180.742 · other 3.591 · bot-backdoor 681.
+- 2.766 vectơ đặc trưng vừa mang nhãn Benign vừa mang nhãn tấn công, trong 1.853.353 vectơ phân biệt.
+- Flow trùng y hệt giữa hai mạng rất ít, nên S4 không bị rò rỉ: ToN-IoT và UNSW chung 5 vectơ đặc trưng, ToN-IoT và CIC-2018 chung 3.032 vectơ (dưới 0,2% mỗi mạng).
+- ToN-IoT và UNSW-NB15 đều do UNSW Canberra dựng, và cả ba bộ đều được đổi sang NetFlow bằng nProbe: kết luận rút ra từ ba bộ này chưa chắc đúng cho mạng khác.
 
 ## 4. Chia sẻ qua Kaggle
 

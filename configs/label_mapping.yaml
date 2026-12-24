@@ -1,5 +1,6 @@
 # Ánh xạ tên tấn công gốc (cột Attack) → họ tấn công chung (cột label_family).
-# Đã chốt ở C1 ngày 15/12/2026 (A4). Đã đối chiếu với dữ liệu NetFlow v2: UNSW đủ 10/10 tên, CIC-2018 đủ 15/15 tên.
+# Đã chốt ở C1 ngày 15/12/2026 (A4). Đã đối chiếu với dữ liệu NetFlow v2: UNSW đủ 10/10 tên, CIC-2018 đủ 15/15 tên;
+# ToN-IoT (C8, chỉ dùng cho S4 trên ba mạng) đủ 10/10 tên.
 #
 # MỌI giá trị trong cột Attack phải có mặt bên dưới; data.map_labels() báo lỗi nếu gặp nhãn lạ.
 # label_family nằm trong khoá khử trùng lặp và quyết định họ bị giấu ở S3: sửa file này thì phải chạy lại
@@ -45,3 +46,15 @@ cic2018:
   "FTP-BruteForce": bruteforce
   "SSH-Bruteforce": bruteforce
   "Infilteration": other        # viết đúng như trong dữ liệu gốc; xâm nhập từ máy bên trong, không khớp họ nào
+
+toniot:
+  "Benign": benign
+  "ddos": dos
+  "dos": dos
+  "injection": exploit-web      # chèn mã, SQL injection
+  "xss": exploit-web
+  "password": bruteforce
+  "scanning": recon
+  "backdoor": bot-backdoor
+  "ransomware": bot-backdoor    # mã độc trên máy nạn nhân, cùng nhóm mã độc như Worms của UNSW
+  "mitm": other                 # đứng giữa nghe lén, không khớp họ nào

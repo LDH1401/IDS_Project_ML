@@ -31,10 +31,13 @@ LOGS_DIR = RESULTS_DIR / "logs"
 
 RANDOM_STATE = 42
 
-DATASETS = ("unsw", "cic2018")
+DATASETS = ("unsw", "cic2018")          # hai bộ chính: mọi kịch bản S1–S4
+EXTRA_DATASETS = ("toniot",)            # C8: chỉ dùng cho S4 trên nhiều cặp mạng (src/cross.py)
+ALL_DATASETS = (*DATASETS, *EXTRA_DATASETS)
 RAW_FILES = {
     "unsw": "NF-UNSW-NB15-v2.csv",
     "cic2018": "NF-CSE-CIC-IDS2018-v2.csv",
+    "toniot": "NF-ToN-IoT-v2.csv",
 }
 
 # Tên cột trong data/processed/*.parquet (xem data/README.md)
@@ -51,13 +54,14 @@ _NAME_PART = re.compile(r"^[A-Za-z0-9-]+$")
 
 
 def check_dataset(dataset: str) -> None:
-    if dataset not in DATASETS:
-        raise ValueError(f"dataset phải là một trong {DATASETS}, nhận được {dataset!r}")
+    if dataset not in ALL_DATASETS:
+        raise ValueError(f"dataset phải là một trong {ALL_DATASETS}, nhận được {dataset!r}")
 
 
 def other_dataset(dataset: str) -> str:
-    """Bộ còn lại, dùng cho kịch bản S4 (train bộ này, test bộ kia)."""
-    check_dataset(dataset)
+    """Bộ còn lại trong hai bộ chính, dùng cho kịch bản S4 (train bộ này, test bộ kia)."""
+    if dataset not in DATASETS:
+        raise ValueError(f"S4 gốc chỉ có hai bộ {DATASETS}, nhận được {dataset!r}; với ba mạng dùng src/cross.py")
     return next(d for d in DATASETS if d != dataset)
 
 

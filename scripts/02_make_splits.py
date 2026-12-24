@@ -1,6 +1,8 @@
 """Bước 2: tạo file chia cho S1, S2, S3-<họ>, S4 của cả hai bộ.  Phụ trách: B (B4)
 
 Chạy: python scripts/02_make_splits.py
+      Bộ thứ ba (C8): --dataset toniot, chỉ tạo file chia S4 ("all" chỉ gồm hai bộ chính)
+      --only-s4: với hai bộ chính cũng chỉ tạo S4, đủ cho C8 và đỡ tốn thời gian, dung lượng
 """
 import argparse
 import sys
@@ -24,14 +26,16 @@ S3_FAMILIES = {
 MIN_S3_FLOWS = 1_000
 
 
-def make_all(dataset: str) -> None:
+def make_all(dataset: str, only_s4: bool = False) -> None:
     df = data.load_processed(dataset)
-    plans = {
-        "S1": splits.make_s1(df),
-        "S2": splits.make_s2(df),
-        "S4": splits.make_s4(df),
-        **{f"S3-{fam}": splits.make_s3(df, fam) for fam in S3_FAMILIES[dataset]},
-    }
+    plans = {"S4": splits.make_s4(df)}
+    if dataset in config.DATASETS and not only_s4:      # bộ thứ ba (config.EXTRA_DATASETS) chỉ dùng cho S4
+        plans = {
+            "S1": splits.make_s1(df),
+            "S2": splits.make_s2(df),
+            **plans,
+            **{f"S3-{fam}": splits.make_s3(df, fam) for fam in S3_FAMILIES[dataset]},
+        }
     for scenario, split in plans.items():
         split = splits.add_calibration(split, df)
         path = splits.save_split(split, df, dataset, scenario)
@@ -47,10 +51,11 @@ def make_all(dataset: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", choices=[*config.DATASETS, "all"], default="all")
+    parser.add_argument("--dataset", choices=[*config.ALL_DATASETS, "all"], default="all")
+    parser.add_argument("--only-s4", action="store_true", help="chỉ tạo file chia S4 (C8)")
     args = parser.parse_args()
     for dataset in config.DATASETS if args.dataset == "all" else [args.dataset]:
-        make_all(dataset)
+        make_all(dataset, args.only_s4)
 
 
 if __name__ == "__main__":

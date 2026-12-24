@@ -46,6 +46,23 @@ def test_thu_tu_phu_thuoc():
     assert NAMES[-1] == "nb-C01"
 
 
+def test_bo_buoc_c8():
+    from src import cross
+    steps = run_all.STEP_SETS["c8"]()
+    names = [s.name for s in steps]
+    assert run_all.STEP_SETS["all"]() == STEPS and len(names) == len(set(names))
+    assert names[0] == "test" and names[-1] == "c8-report"
+    data_steps = [n for n in names if n.startswith("data-")]
+    split_steps = [n for n in names if n.startswith("c8-splits-")]
+    assert len(data_steps) == len(split_steps) == len(cross.NETWORKS)
+    # mỗi chiều cần cả ba mạng: mọi bước dữ liệu và file chia xong trước bước tính toán đầu tiên
+    assert max(map(names.index, data_steps)) < min(map(names.index, split_steps))
+    assert max(map(names.index, split_steps)) < names.index("c8-transfer") < names.index("c8-report")
+    assert {s.args[-1] for s in steps if s.name.startswith("c8-ablation-")} == set(cross.SOURCES)
+    assert {s.args[-1] for s in steps if s.name.startswith("c8-models-")} == set(cross.NETWORKS)
+    assert not any("c8-" in n for n in NAMES)                   # make all không chạy phần này
+
+
 def test_lenh_cua_notebook():
     nb = next(s for s in STEPS if s.name == "nb-B01")
     inplace = run_all.command(nb)
